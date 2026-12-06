@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10231f"><meta name="description" content="Lottery Genius — organise tickets, draw results and records.">
+<title>Lottery Genius</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="shell">
+<header><a class="brand" href="./"><span class="logo">LG</span><span><b>Lottery Genius</b><small>Track smart. Check fast.</small></span></a><span class="local"><i></i> On this device</span></header>
+<main>
+<section class="hero"><p class="kicker">YOUR LOTTERY COMPANION</p><h1>Every ticket.<br><em>One clear picture.</em></h1><p>Keep purchases, draw results and records organised in one place.</p></section>
+<section class="stats"><article><small>Tickets saved</small><strong id="ticket-count">0</strong><small>Individual records</small></article><article><small>Total spent</small><strong id="total-spent">₹0</strong><small>Recorded purchases</small></article></section>
+<section class="panel"><p class="kicker">WORKSPACE</p><h2>What would you like to do?</h2><div class="actions">
+<button data-view="purchases"><span>＋</span><b>Ticket purchases</b><small>Record tickets and spend</small><i>›</i></button>
+<button data-view="results"><span>◎</span><b>Draw results</b><small>Add and check results</small><i>›</i></button>
+<button data-view="history"><span>▤</span><b>History & insights</b><small>Review saved records</small><i>›</i></button>
+<button data-view="backup"><span>↥</span><b>Backup & restore</b><small>Protect your data</small><i>›</i></button>
+</div></section>
+<section class="notice"><b>✓ Your records stay on this device</b><p>Local storage is used in this first foundation. Export backups regularly. Google Drive sync is not enabled yet.</p></section>
+<section class="panel workspace" id="workspace" hidden><div class="row"><div><p class="kicker">WORKSPACE</p><h2 id="view-title">Workspace</h2></div><button class="close" id="close-view">Close</button></div><div id="view-content"></div></section>
+</main><footer>LOTTERY GENIUS <span>Version 1.0 · Foundation</span></footer>
+</div><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="./app.js"></script>
+</body></html>
