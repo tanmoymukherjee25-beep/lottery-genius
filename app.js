@@ -17,7 +17,7 @@ async function updateStats(){const rows=await getAll();$("ticket-count").textCon
 function exportBackup(){getAll().then(records=>{const data={app:"Lottery Genius",schemaVersion:VERSION,exportedAt:new Date().toISOString(),records};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="lottery-genius-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("Backup export started. Check Downloads.")}).catch(e=>notify(e.message||"Backup export failed."))}
 function importBackup(file){if(!file)return;const reader=new FileReader();reader.onerror=()=>notify("Could not read that file.");reader.onload=async()=>{try{const data=JSON.parse(reader.result);if(data.app!=="Lottery Genius"||data.schemaVersion!==VERSION||!Array.isArray(data.records))throw Error("This is not a compatible Lottery Genius backup.");if(!data.records.every(r=>r&&typeof r==="object"&&Number.isSafeInteger(r.id)&&r.id>0))throw Error("Backup validation failed. Existing data is unchanged.");if(!confirm("Restore this backup? It will replace records currently on this device."))return;await putAll(data.records);await updateStats();notify("Backup restored successfully.")}catch(e){notify(e.message||"Restore failed. Existing records were not changed.")}};reader.readAsText(file)}
 function localDate(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
-function weekday(date){return new Date(date+"T12:00:00").getDay()}
+function weekday(date){return (new Date(date+"T12:00:00").getDay()+6)%7}
 function drawLabel(type,time,date){if(type==="sikkim")return "Sikkim Lottery · 6:00 PM";const day=weekday(date);return "Dear "+(time==="1pm"?DEAR_1[day]:DEAR_8[day])+" · "+(time==="1pm"?"1:00 PM":"8:00 PM")}
 function allowedGroup(q){return q===5||q===25}
 function alphabetsFor(q,group){return allowedGroup(q)?GROUPS[group]:ALPHABETS}
@@ -76,31 +76,31 @@ function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/
 function resultView(editId=null){
  getAll().then(all=>{
   const editing=editId?all.find(r=>r.type==="result"&&r.id===Number(editId)):null,d=editing||{};
-  $("view-content").innerHTML=\`
+  $("view-content").innerHTML=`
   <form id="result-form" class="result-form">
    <p class="result-intro">Enter official winning numbers for one draw. Check every digit before saving. Matching checks only tickets recorded for the same lottery, date and draw time.</p>
    <div class="form-grid">
     <label>Lottery type<select id="result-lottery"><option value="dear">Dear Lottery (Nagaland)</option><option value="sikkim">Sikkim Lottery</option></select></label>
-    <label>Draw date<input id="result-date" type="date" value="\${esc(d.drawDate||localDate())}" required></label>
+    <label>Draw date<input id="result-date" type="date" value="${esc(d.drawDate||localDate())}" required></label>
     <label id="result-time-wrap">Draw time<select id="result-time"><option value="1pm">1:00 PM</option><option value="8pm">8:00 PM</option></select></label>
    </div>
    <div class="draw-preview" id="result-draw-preview"></div>
    <h3>1st prize · ₹1 Crore</h3><p class="form-note">Full match: 2-digit prefix, alphabet and 5-digit number.</p>
    <div class="form-grid">
-    <label>Prefix number<input id="first-prefix" inputmode="numeric" maxlength="2" placeholder="91" value="\${esc(d.firstPrize?.prefix||"")}" required></label>
-    <label>Alphabet<select id="first-alpha">\${ALPHABETS.map(a=>'<option value="'+a+'">'+a+'</option>').join("")}</select></label>
-    <label class="wide-field">Main 5-digit number<input id="first-main" inputmode="numeric" maxlength="5" placeholder="12345" value="\${esc(d.firstPrize?.main||"")}" required></label>
+    <label>Prefix number<input id="first-prefix" inputmode="numeric" maxlength="2" placeholder="91" value="${esc(d.firstPrize?.prefix||"")}" required></label>
+    <label>Alphabet<select id="first-alpha">${ALPHABETS.map(a=>'<option value="'+a+'">'+a+'</option>').join("")}</select></label>
+    <label class="wide-field">Main 5-digit number<input id="first-main" inputmode="numeric" maxlength="5" placeholder="12345" value="${esc(d.firstPrize?.main||"")}" required></label>
    </div>
    <h3>2nd prize · ₹10,000 per matching ticket</h3><p class="form-note">Main 5-digit number only. Separate multiple numbers with commas.</p>
-   <label class="full-label">2nd prize numbers<input id="second-numbers" inputmode="numeric" placeholder="12345, 67890" value="\${esc((d.secondNumbers||[]).join(", "))}"></label>
+   <label class="full-label">2nd prize numbers<input id="second-numbers" inputmode="numeric" placeholder="12345, 67890" value="${esc((d.secondNumbers||[]).join(", "))}"></label>
    <h3>3rd, 4th & 5th prizes</h3><p class="form-note">Enter the last 4 digits for each prize. Separate multiple numbers with commas.</p>
-   <label class="full-label">3rd prize · ₹500<input id="third-numbers" inputmode="numeric" placeholder="2345, 7890" value="\${esc((d.thirdNumbers||[]).join(", "))}"></label>
-   <label class="full-label">4th prize · ₹250<input id="fourth-numbers" inputmode="numeric" placeholder="3456, 8901" value="\${esc((d.fourthNumbers||[]).join(", "))}"></label>
-   <label class="full-label">5th prize · ₹120<input id="fifth-numbers" inputmode="numeric" placeholder="4567, 9012" value="\${esc((d.fifthNumbers||[]).join(", "))}"></label>
+   <label class="full-label">3rd prize · ₹500<input id="third-numbers" inputmode="numeric" placeholder="2345, 7890" value="${esc((d.thirdNumbers||[]).join(", "))}"></label>
+   <label class="full-label">4th prize · ₹250<input id="fourth-numbers" inputmode="numeric" placeholder="3456, 8901" value="${esc((d.fourthNumbers||[]).join(", "))}"></label>
+   <label class="full-label">5th prize · ₹120<input id="fifth-numbers" inputmode="numeric" placeholder="4567, 9012" value="${esc((d.fifthNumbers||[]).join(", "))}"></label>
    <p class="form-error" id="result-error" role="alert"></p>
-   <button class="primary save-purchase" type="submit">\${editing?"Update draw result":"Save draw result & check tickets"}</button>
-   \${editing?'<button class="secondary result-cancel" id="cancel-result-edit" type="button">Cancel editing</button>':""}
-  </form><div class="result-history" id="result-history"></div>\`;
+   <button class="primary save-purchase" type="submit">${editing?"Update draw result":"Save draw result & check tickets"}</button>
+   ${editing?'<button class="secondary result-cancel" id="cancel-result-edit" type="button">Cancel editing</button>':""}
+  </form><div class="result-history" id="result-history"></div>`;
   $("result-lottery").value=d.lottery||"dear";$("first-alpha").value=d.firstPrize?.alphabet||"A";$("result-time").value=d.drawTime||"1pm";
   const refresh=()=>{$("result-time-wrap").hidden=$("result-lottery").value==="sikkim";$("result-draw-preview").textContent=drawLabel($("result-lottery").value,$("result-time").value,$("result-date").value)};
   ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",refresh));refresh();
