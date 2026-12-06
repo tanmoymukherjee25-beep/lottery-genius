@@ -16,3 +16,5 @@
 .result-form .form-note{margin:6px 0 12px;line-height:1.6}
 .result-form .save-purchase{min-height:48px}
 @media(min-width:560px){.result-form .form-grid{grid-template-columns:1fr 1fr}.result-form .wide-field{grid-column:1/-1}}
+
+.purchase-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.edit-purchase{padding:8px 10px;border:1px solid #477265;border-radius:8px;background:#17352e;color:var(--mint);font:inherit;font-size:10px}.purchase-controls .delete-purchase{margin-top:0}
