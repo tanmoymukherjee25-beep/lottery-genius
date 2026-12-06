@@ -1,4 +1,4 @@
-const CACHE="lottery-genius-shell-v3";
+const CACHE="lottery-genius-shell-v4";
 const FILES=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
