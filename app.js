@@ -13,7 +13,30 @@ function notify(message){const el=$("toast");el.textContent=message;el.classList
 function openDB(){return new Promise((resolve,reject)=>{if(!("indexedDB"in window))return reject(Error("This browser does not support local database storage."));const req=indexedDB.open(DB,VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:"id",autoIncrement:true})};req.onsuccess=()=>{database=req.result;resolve()};req.onerror=()=>reject(req.error||Error("Could not open local database."))})}
 function getAll(){return new Promise((resolve,reject)=>{const req=database.transaction(STORE,"readonly").objectStore(STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})}
 function putAll(records){return new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);store.clear();records.forEach(r=>store.put(r));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Restore failed"));tx.onabort=()=>reject(tx.error||Error("Restore cancelled"))})}
-async function updateStats(){const rows=await getAll();$("ticket-count").textContent=rows.filter(x=>x.type==="ticket").length.toLocaleString("en-IN");const spent=rows.filter(x=>x.type==="purchase").reduce((n,x)=>n+(Number(x.amount)||0),0);$("total-spent").textContent=money(spent)}
+async function updateStats(){
+ const rows=await getAll(),tickets=rows.filter(x=>x.type==="ticket"),purchases=rows.filter(x=>x.type==="purchase"),results=rows.filter(x=>x.type==="result");
+ const spent=purchases.reduce((n,x)=>n+(Number(x.amount)||0),0),month=localDate().slice(0,7);
+ const monthSpent=purchases.filter(x=>String(x.drawDate||"").slice(0,7)===month).reduce((n,x)=>n+(Number(x.amount)||0),0);
+ let winnings=0,winningTickets=0,checkedTickets=0;
+ for(const ticket of tickets){
+  const result=results.find(r=>r.lottery===ticket.lottery&&r.drawDate===ticket.drawDate&&r.drawTime===ticket.drawTime);
+  if(!result)continue;
+  checkedTickets++;
+  const prize=getTicketPrize(ticket,result)||(ticket.main===result.firstPrize.main?{name:"Consolation",amount:1000}:null);
+  if(prize){winnings+=prize.amount;winningTickets++}
+ }
+ const net=winnings-spent,roi=spent?((winnings/spent)*100):0;
+ $("ticket-count").textContent=tickets.length.toLocaleString("en-IN");
+ $("total-spent").textContent=money(spent);
+ $("total-won").textContent=money(winnings);
+ $("net-position").textContent=(net<0?"−":"+")+money(Math.abs(net));
+ $("net-position").classList.toggle("negative",net<0);
+ $("net-position").classList.toggle("positive",net>=0);
+ $("month-spent").textContent=money(monthSpent);
+ $("winning-count").textContent=winningTickets.toLocaleString("en-IN")+" / "+checkedTickets.toLocaleString("en-IN");
+ $("return-rate").textContent=roi.toFixed(1)+"%";
+ $("financial-caption").textContent=results.length+" saved draw result(s) · "+checkedTickets+" ticket(s) checked against matching draws";
+}
 function exportBackup(){getAll().then(records=>{const data={app:"Lottery Genius",schemaVersion:VERSION,exportedAt:new Date().toISOString(),records};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="lottery-genius-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("Backup export started. Check Downloads.")}).catch(e=>notify(e.message||"Backup export failed."))}
 function importBackup(file){if(!file)return;const reader=new FileReader();reader.onerror=()=>notify("Could not read that file.");reader.onload=async()=>{try{const data=JSON.parse(reader.result);if(data.app!=="Lottery Genius"||data.schemaVersion!==VERSION||!Array.isArray(data.records))throw Error("This is not a compatible Lottery Genius backup.");if(!data.records.every(r=>r&&typeof r==="object"&&Number.isSafeInteger(r.id)&&r.id>0))throw Error("Backup validation failed. Existing data is unchanged.");if(!confirm("Restore this backup? It will replace records currently on this device."))return;await putAll(data.records);await updateStats();notify("Backup restored successfully.")}catch(e){notify(e.message||"Restore failed. Existing records were not changed.")}};reader.readAsText(file)}
 function localDate(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
