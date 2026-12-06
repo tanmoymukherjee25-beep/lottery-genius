@@ -16,7 +16,7 @@ function putAll(records){return new Promise((resolve,reject)=>{const tx=database
 async function updateStats(){
  const rows=await getAll(),tickets=rows.filter(x=>x.type==="ticket"),purchases=rows.filter(x=>x.type==="purchase"),results=rows.filter(x=>x.type==="result");
  const spent=purchases.reduce((n,x)=>n+(Number(x.amount)||0),0),month=localDate().slice(0,7);
- const monthSpent=purchases.filter(x=>String(x.drawDate||"").slice(0,7)===month).reduce((n,x)=>n+(Number(x.amount)||0),0);
+ const monthSpent=purchases.filter(x=>String(x.createdAt||"").slice(0,7)===month).reduce((n,x)=>n+(Number(x.amount)||0),0);
  let winnings=0,winningTickets=0,checkedTickets=0;
  for(const ticket of tickets){
   const result=results.find(r=>r.lottery===ticket.lottery&&r.drawDate===ticket.drawDate&&r.drawTime===ticket.drawTime);
