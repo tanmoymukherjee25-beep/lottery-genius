@@ -96,17 +96,19 @@ async function historyView(){
  const positionCounts=Array.from({length:5},()=>Array(10).fill(0));tickets.forEach(t=>{const n=String(t.main||"");if(/^\d{5}$/.test(n))for(let i=0;i<5;i++)positionCounts[i][Number(n[i])]++});
  const nearMisses=[];
  const nearMissSeen=new Set();
- const addNear=(ticket,result,prizeName,winningNumber,digits,limit,rule)=>{
+ const addNear=(ticket,result,prizeName,winningNumber,digits,limit,rule,details="")=>{
   const actual=Number(String(ticket.main||"").slice(-digits)),target=Number(String(winningNumber||"").slice(-digits)),difference=Math.abs(actual-target);
   if(!Number.isFinite(actual)||!Number.isFinite(target)||difference===0||difference>limit)return;
   const key=[ticket.id,result.id,prizeName,String(winningNumber)].join("|");
   if(nearMissSeen.has(key))return;nearMissSeen.add(key);
-  nearMisses.push({ticket,result,prizeName,winningNumber:String(winningNumber),difference,rule});
+  nearMisses.push({ticket,result,prizeName,winningNumber:String(winningNumber),difference,rule,details});
  };
  tickets.forEach(t=>{
   results.filter(r=>r.lottery===t.lottery&&r.drawDate===t.drawDate&&r.drawTime===t.drawTime).forEach(r=>{
    const f=r.firstPrize||{};
-   if(t.prefix===f.prefix&&t.alphabet===f.alphabet)addNear(t,r,"1st prize",f.main,5,100,"±100");
+   const prefixStatus=t.prefix===f.prefix?"Prefix matched":"Prefix not matched";
+   const alphabetStatus=t.alphabet===f.alphabet?"Alphabet matched":"Alphabet not matched";
+   addNear(t,r,"1st prize",f.main,5,100,"±100",prefixStatus+" · "+alphabetStatus);
    (r.secondNumbers||[]).forEach(n=>addNear(t,r,"2nd prize",n,5,50,"±50"));
    (r.thirdNumbers||[]).forEach(n=>addNear(t,r,"3rd prize",n,4,10,"±10"));
    (r.fourthNumbers||[]).forEach(n=>addNear(t,r,"4th prize",n,4,5,"±5"));
@@ -114,7 +116,7 @@ async function historyView(){
   });
  });
  nearMisses.sort((a,b)=>a.difference-b.difference||a.ticket.main.localeCompare(b.ticket.main));
- const nearMissHtml='<section class="insight-block"><p class="kicker">NEAR-MISS RECORD</p><p class="muted">Non-exact numeric differences only: 1st ±100, 2nd ±50, 3rd ±10, 4th ±5, 5th ±1. Exact winning matches are excluded. This is historical comparison, not a prediction.</p><input id="near-miss-search" class="near-miss-search" type="search" placeholder="Search ticket, draw or prize"><button class="secondary" id="export-near-miss" type="button">Export near-miss CSV</button><p id="near-miss-count" class="muted">'+nearMisses.length+' near-miss record(s)</p><div id="near-miss-list" class="insight-table">'+(nearMisses.length?nearMisses.map(x=>'<div class="near-miss-row" data-search="'+esc([x.ticket.prefix,x.ticket.alphabet,x.ticket.main,x.result.drawName,x.result.drawDate,x.prizeName,x.winningNumber].join(" ").toLowerCase())+'"><b>'+esc(x.ticket.prefix+"-"+x.ticket.alphabet+"-"+x.ticket.main)+'</b><span>'+esc(x.prizeName)+' · result '+esc(x.winningNumber)+'</span><span>Difference: '+x.difference+' ('+x.rule+')</span><span>'+esc(x.result.drawName)+' · '+esc(x.result.drawDate)+'</span></div>').join(""):'<p class="muted">No near-miss records yet. Matching records will appear here after a result is saved.</p>')+'</div></section>';
+ const nearMissHtml='<section class="insight-block"><p class="kicker">NEAR-MISS RECORD</p><p class="muted">Non-exact numeric differences only: 1st ±100, 2nd ±50, 3rd ±10, 4th ±5, 5th ±1. Exact winning matches are excluded. This is historical comparison, not a prediction.</p><input id="near-miss-search" class="near-miss-search" type="search" placeholder="Search ticket, draw or prize"><button class="secondary" id="export-near-miss" type="button">Export near-miss CSV</button><p id="near-miss-count" class="muted">'+nearMisses.length+' near-miss record(s)</p><div id="near-miss-list" class="insight-table">'+(nearMisses.length?nearMisses.map(x=>'<div class="near-miss-row" data-search="'+esc([x.ticket.prefix,x.ticket.alphabet,x.ticket.main,x.result.drawName,x.result.drawDate,x.prizeName,x.winningNumber].join(" ").toLowerCase())+'"><b>'+esc(x.ticket.prefix+"-"+x.ticket.alphabet+"-"+x.ticket.main)+'</b><span>'+esc(x.prizeName)+' · result '+esc(x.winningNumber)+'</span><span>Difference: '+x.difference+' ('+x.rule+')</span>'+(x.details?'<span>'+esc(x.details)+'</span>':'')+'<span>'+esc(x.result.drawName)+' · '+esc(x.result.drawDate)+'</span></div>').join(""):'<p class="muted">No near-miss records yet. Matching records will appear here after a result is saved.</p>')+'</div></section>';
  const positionHtml=positionCounts.map((counts,i)=>'<div class="digit-position"><b>Position '+(i+1)+'</b><div>'+counts.map((n,d)=>'<span><b>'+d+'</b><small>'+n+'</small></span>').join("")+'</div></div>').join("");
  const metric=(label,value)=>'<article><small>'+label+'</small><strong>'+value+'</strong></article>';
  const analytics='<section class="insight-block"><p class="kicker">ALL-TIME SNAPSHOT</p><div class="finance-grid">'+metric("Total invested",moneyText(spent))+metric("Total prizes",moneyText(won))+metric("Net position",'<span class="'+(net<0?"negative":"positive")+'">'+(net<0?"−":"+")+moneyText(Math.abs(net))+'</span>')+metric("Winning tickets",wins.length+" / "+checked.length)+'</div><p class="finance-caption">'+tickets.length+' tickets saved · '+checked.length+' ticket outcomes checked against matching draw results.</p></section>';
