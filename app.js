@@ -71,7 +71,78 @@ async function historyView(){
  }));
 }
 
-function show(view){const views={purchases:["Ticket purchases",""],results:["Draw results","Manual results, photo verification and prize matching will be introduced in a later phase."],history:["History & insights",""],backup:["Backup & restore",'Export a JSON backup regularly. Restore replaces records on this device. Only restore a trusted Lottery Genius backup.<div class="button-row"><button class="primary" id="export" type="button">Export backup</button><label class="secondary" for="backup-file">Choose backup file</label><input id="backup-file" type="file" accept=".json,application/json" hidden></div>']};$("workspace").hidden=false;$("view-title").textContent=views[view][0];$("view-content").innerHTML="<p>"+views[view][1]+"</p>";if(view==="purchases")purchaseView();if(view==="history")historyView().catch(e=>notify(e.message||"Could not load history."));if(view==="backup"){$("export").addEventListener("click",exportBackup);$("backup-file").addEventListener("change",e=>importBackup(e.target.files[0]))}$("workspace").scrollIntoView({behavior:"smooth",block:"start"})}
+
+function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");return [...new Set(parts)]}
+function resultView(editId=null){
+ getAll().then(all=>{
+  const editing=editId?all.find(r=>r.type==="result"&&r.id===Number(editId)):null,d=editing||{};
+  $("view-content").innerHTML=\`
+  <form id="result-form" class="result-form">
+   <p class="result-intro">Enter official winning numbers for one draw. Check every digit before saving. Matching checks only tickets recorded for the same lottery, date and draw time.</p>
+   <div class="form-grid">
+    <label>Lottery type<select id="result-lottery"><option value="dear">Dear Lottery (Nagaland)</option><option value="sikkim">Sikkim Lottery</option></select></label>
+    <label>Draw date<input id="result-date" type="date" value="\${esc(d.drawDate||localDate())}" required></label>
+    <label id="result-time-wrap">Draw time<select id="result-time"><option value="1pm">1:00 PM</option><option value="8pm">8:00 PM</option></select></label>
+   </div>
+   <div class="draw-preview" id="result-draw-preview"></div>
+   <h3>1st prize · ₹1 Crore</h3><p class="form-note">Full match: 2-digit prefix, alphabet and 5-digit number.</p>
+   <div class="form-grid">
+    <label>Prefix number<input id="first-prefix" inputmode="numeric" maxlength="2" placeholder="91" value="\${esc(d.firstPrize?.prefix||"")}" required></label>
+    <label>Alphabet<select id="first-alpha">\${ALPHABETS.map(a=>'<option value="'+a+'">'+a+'</option>').join("")}</select></label>
+    <label class="wide-field">Main 5-digit number<input id="first-main" inputmode="numeric" maxlength="5" placeholder="12345" value="\${esc(d.firstPrize?.main||"")}" required></label>
+   </div>
+   <h3>2nd prize · ₹10,000 per matching ticket</h3><p class="form-note">Main 5-digit number only. Separate multiple numbers with commas.</p>
+   <label class="full-label">2nd prize numbers<input id="second-numbers" inputmode="numeric" placeholder="12345, 67890" value="\${esc((d.secondNumbers||[]).join(", "))}"></label>
+   <h3>3rd, 4th & 5th prizes</h3><p class="form-note">Enter the last 4 digits for each prize. Separate multiple numbers with commas.</p>
+   <label class="full-label">3rd prize · ₹500<input id="third-numbers" inputmode="numeric" placeholder="2345, 7890" value="\${esc((d.thirdNumbers||[]).join(", "))}"></label>
+   <label class="full-label">4th prize · ₹250<input id="fourth-numbers" inputmode="numeric" placeholder="3456, 8901" value="\${esc((d.fourthNumbers||[]).join(", "))}"></label>
+   <label class="full-label">5th prize · ₹120<input id="fifth-numbers" inputmode="numeric" placeholder="4567, 9012" value="\${esc((d.fifthNumbers||[]).join(", "))}"></label>
+   <p class="form-error" id="result-error" role="alert"></p>
+   <button class="primary save-purchase" type="submit">\${editing?"Update draw result":"Save draw result & check tickets"}</button>
+   \${editing?'<button class="secondary result-cancel" id="cancel-result-edit" type="button">Cancel editing</button>':""}
+  </form><div class="result-history" id="result-history"></div>\`;
+  $("result-lottery").value=d.lottery||"dear";$("first-alpha").value=d.firstPrize?.alphabet||"A";$("result-time").value=d.drawTime||"1pm";
+  const refresh=()=>{$("result-time-wrap").hidden=$("result-lottery").value==="sikkim";$("result-draw-preview").textContent=drawLabel($("result-lottery").value,$("result-time").value,$("result-date").value)};
+  ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",refresh));refresh();
+  $("result-form").addEventListener("submit",e=>saveResult(e,editing?.id));
+  if(editing)$("cancel-result-edit").addEventListener("click",()=>resultView());
+  renderResultHistory(all);
+ });
+}
+function renderResultHistory(all){
+ const results=all.filter(r=>r.type==="result").sort((a,b)=>String(b.drawDate).localeCompare(String(a.drawDate))),host=$("result-history");if(!host)return;
+ host.innerHTML='<h3>Saved draw results</h3>'+(results.length?results.map(r=>'<article class="result-history-card"><div><b>'+esc(r.drawName)+'</b><small>'+esc(r.drawDate)+' · '+(r.lottery==="sikkim"?"Sikkim":"Dear Lottery")+'</small></div><div class="result-actions"><button type="button" data-edit-result="'+r.id+'">Edit</button><button type="button" data-delete-result="'+r.id+'">Delete</button></div></article>').join(""):'<p class="muted">No draw results saved yet.</p>');
+ host.querySelectorAll("[data-edit-result]").forEach(b=>b.addEventListener("click",()=>resultView(b.dataset.editResult)));
+ host.querySelectorAll("[data-delete-result]").forEach(b=>b.addEventListener("click",async()=>{const id=Number(b.dataset.deleteResult);if(!confirm("Delete this draw result? Saved tickets will remain, but their match report will no longer be available."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});renderResultHistory(await getAll());notify("Draw result deleted.")}catch(e){notify(e.message||"Could not delete result.")}}));
+}
+async function saveResult(e,existingId){
+ e.preventDefault();const error=$("result-error");error.textContent="";
+ try{
+  const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
+  if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
+  const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4),drawTime=lottery==="sikkim"?"6pm":time,drawName=drawLabel(lottery,drawTime,date);
+  const all=await getAll(),duplicate=all.find(r=>r.type==="result"&&r.id!==Number(existingId)&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);
+  if(duplicate)throw Error("A result is already saved for this draw. Use Edit in Saved draw results.");
+  const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  if(!confirm((existingId?"Update":"Save")+" official result for "+drawName+" and check matching tickets?"))return;
+  const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);if(existingId)store.delete(Number(existingId));store.add(result);
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save draw result."));tx.onabort=()=>reject(tx.error||Error("Save cancelled."))});
+  const fresh=await getAll(),saved=fresh.find(r=>r.type==="result"&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);await updateStats();showResultMatches(saved,fresh);notify("Draw result saved. Ticket matching complete.");
+ }catch(err){error.textContent=err.message||"Could not save result."}
+}
+function getTicketPrize(t,r){
+ const f=r.firstPrize;if(t.prefix===f.prefix&&t.alphabet===f.alphabet&&t.main===f.main)return{name:"1st Prize",amount:10000000};
+ if(r.secondNumbers.includes(t.main))return{name:"2nd Prize",amount:10000};
+ const suffix=t.main.slice(-4);if(r.thirdNumbers.includes(suffix))return{name:"3rd Prize",amount:500};if(r.fourthNumbers.includes(suffix))return{name:"4th Prize",amount:250};if(r.fifthNumbers.includes(suffix))return{name:"5th Prize",amount:120};return null;
+}
+function showResultMatches(result,all){
+ const tickets=all.filter(t=>t.type==="ticket"&&t.lottery===result.lottery&&t.drawDate===result.drawDate&&t.drawTime===result.drawTime),matched=tickets.map(ticket=>({ticket,prize:getTicketPrize(ticket,result)})),firstWinner=matched.find(x=>x.prize?.name==="1st Prize"),outcomes=matched.map(x=>({ticket:x.ticket,prize:x.prize||(firstWinner?{name:"Consolation",amount:1000}:null)})),won=outcomes.filter(x=>x.prize),total=won.reduce((n,x)=>n+x.prize.amount,0);
+ $("view-content").innerHTML='<div class="match-summary"><p class="kicker">RESULT CHECK COMPLETE</p><h3>'+esc(result.drawName)+'</h3><div class="match-stats"><span><b>'+won.length+'</b><small>Winning tickets</small></span><span><b>'+money(total)+'</b><small>Total prize value</small></span></div><p class="form-note">Checked '+tickets.length+' saved ticket(s) for this exact draw. Only the highest applicable prize is counted per ticket.</p></div><div class="match-list">'+(outcomes.length?outcomes.map(x=>'<div class="match-row"><span>'+esc(x.ticket.prefix)+'-'+esc(x.ticket.alphabet)+'-'+esc(x.ticket.main)+'</span><b class="'+(x.prize?'is-winner':'')+'">'+(x.prize?esc(x.prize.name)+' · '+money(x.prize.amount):"No prize")+'</b></div>').join(""):'<p class="muted">No saved tickets were found for this draw.</p>')+'</div><div class="button-row"><button class="primary" id="add-another-result" type="button">Enter another result</button><button class="secondary" id="back-result-history" type="button">Saved results</button></div>';
+ $("add-another-result").addEventListener("click",()=>resultView());$("back-result-history").addEventListener("click",()=>resultView());
+}
+
+function show(view){const views={purchases:["Ticket purchases",""],results:["Draw results",""],history:["History & insights",""],backup:["Backup & restore",'Export a JSON backup regularly. Restore replaces records on this device. Only restore a trusted Lottery Genius backup.<div class="button-row"><button class="primary" id="export" type="button">Export backup</button><label class="secondary" for="backup-file">Choose backup file</label><input id="backup-file" type="file" accept=".json,application/json" hidden></div>']};$("workspace").hidden=false;$("view-title").textContent=views[view][0];$("view-content").innerHTML="<p>"+views[view][1]+"</p>";if(view==="purchases")purchaseView();if(view==="results")resultView();if(view==="history")historyView().catch(e=>notify(e.message||"Could not load history."));if(view==="backup"){$("export").addEventListener("click",exportBackup);$("backup-file").addEventListener("change",e=>importBackup(e.target.files[0]))}$("workspace").scrollIntoView({behavior:"smooth",block:"start"})}
+
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));$("close-view").addEventListener("click",()=>$("workspace").hidden=true);
 openDB().then(updateStats).catch(e=>{document.querySelector(".local").textContent="Storage unavailable";notify(e.message)});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
