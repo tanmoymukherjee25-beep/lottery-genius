@@ -170,7 +170,7 @@ function loadTicketOcr(){
  if(ticketOcrWorkerPromise)return ticketOcrWorkerPromise;
  ticketOcrWorkerPromise=new Promise((resolve,reject)=>{
   if(window.Tesseract){resolve(window.Tesseract);return}
-  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";script.async=true;
+  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";script.async=true;
   script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(Error("OCR engine did not initialise."));
   script.onerror=()=>{ticketOcrWorkerPromise=null;reject(Error("Could not load the OCR engine. Check your internet connection and retry."))};
   document.head.appendChild(script);
