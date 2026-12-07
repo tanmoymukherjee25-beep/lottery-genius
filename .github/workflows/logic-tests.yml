@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   logic-tests:
-    timeout-minutes: 10
+    timeout-minutes: 20
     runs-on: ubuntu-22.04
     steps:
       - name: Check out branch
@@ -31,5 +31,11 @@ jobs:
         run: npm install --no-save --no-audit --no-fund fake-indexeddb@6.2.4
       - name: Run focused business-logic and IndexedDB transaction tests
         run: node --test tests/logic.test.cjs
+      - name: Install Playwright browser test dependencies
+        run: npm install --no-save --no-audit --no-fund fake-indexeddb@6.2.4 playwright@1.57.0
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Run browser end-to-end smoke test
+        run: node --test tests/browser.e2e.cjs
       - name: Check app JavaScript syntax
         run: node --check app.js
