@@ -132,3 +132,8 @@ The Chromium suite now edits an existing saved result through the UI, waits for 
 ### OCR parser regression coverage
 
 The logic suite covers a standalone fifth-prize crop with no visible heading (100 four-digit values), exclusion of the printed ₹10,000 payout from 2nd-prize winning numbers, leading-zero preservation, OCR O-to-zero normalization, and duplicate token removal. Successful CI run \`47916593377\`: 36/36 logic/IndexedDB tests and 2/2 Chromium scenarios. These are synthetic OCR-text tests, not real-photo recognition accuracy tests.
+
+
+### OCR date validation
+
+OCR date metadata is now checked against actual calendar dates. Impossible dates and invalid leap days are rejected for manual correction; valid leap days are accepted. CI run \`47916863911\`: 37/37 logic/IndexedDB tests and 2/2 Chromium browser scenarios passed.
