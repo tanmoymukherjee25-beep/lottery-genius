@@ -218,3 +218,8 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 - Updated the development-branch workflow to use Ubuntu 22.04, a 10-minute job timeout, and concurrency cancellation to avoid a backlog of redundant push runs.
 - GitHub Actions API continued to show earlier runs ending in `startup_failure` with zero jobs/check-runs created. This points to a runner startup problem before the workflow steps, not a reported assertion failure. The updated workflow has been committed; its execution is still pending.
 - No runtime or CI pass is claimed. These additions improve regression coverage but do not replace IndexedDB/browser/Android tests.
+
+
+## Draw-time validation hardening
+- Result saving now independently enforces the official draw schedule: Dear/Nagaland accepts only 1 PM or 8 PM, while Sikkim accepts only 6 PM. The UI already guides users to these choices; this adds a save-layer guard so invalid combinations cannot be stored if UI state is stale or manipulated.
+- Added a source-backed regression check for both lottery/time constraints. Automated execution remains pending because recent branch Actions runs have failed before creating jobs (`startup_failure`); no test pass is claimed.
