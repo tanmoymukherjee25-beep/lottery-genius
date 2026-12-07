@@ -112,3 +112,8 @@ GitHub Actions run \`47914549048\` passed on 8 December 2026: 33/33 logic/Indexe
 ### Local backup UI acceptance evidence
 
 The latest successful Chromium CI run \`47914989168\` exercised local JSON export, verified the backup envelope and record types, deleted a dummy purchase, restored the downloaded backup through the file input, and confirmed that a malformed backup with duplicate IDs is rejected without clearing restored data. This does not cover Google Drive OAuth or network round-trip.
+
+
+### Mocked Google Drive integration evidence
+
+The Chromium suite now also stubs the Google Identity Services token client and intercepts Drive HTTP endpoints. CI verifies Bearer-token use, multipart backup upload payload, filtering unrelated/wrong-MIME files, selecting the latest eligible backup, and restoring/validating records into IndexedDB. Latest successful run: \`47915300227\`. This is not a real Google OAuth or real Drive-account acceptance test.
