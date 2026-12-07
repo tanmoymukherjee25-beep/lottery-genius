@@ -95,7 +95,7 @@ test('browser smoke: purchase, result matching, edit and delete work with browse
   await page.locator('.empty-state').waitFor();
   assert.match(await page.locator('#ticket-count').textContent(), /0/);
   const stored = await page.evaluate(async () => {
-    const request=indexedDB.open('lottery-genius', 1);
+    const request=indexedDB.open('LotteryGenius', 1);
     const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
     const tx=db.transaction('records','readonly'), get=tx.objectStore('records').getAll();
     const rows=await new Promise((resolve,reject)=>{get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error)});
