@@ -475,7 +475,7 @@ function resultOcrDigits(text){
    const len=i===0?5:4;
    values[keys[i]]=extractOcrNumberList(section,len);
   }
-  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})[\s-]*([A-EGHJKL])[\s-]*(\d{5})(?!\d)/);
+  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})0?[\s-]*([A-EGHJKL])[\s-]*(\d{5})(?!\d)/);
   const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
   const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
   const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
@@ -556,6 +556,8 @@ async function scanResultPhoto(file){
   prizes.second=prizeTexts.second.values;
   prizes.third=prizeTexts.third.values;
   prizes.fourth=prizeTexts.fourth.values;
+  // On these official posters the consolation number repeats the first-prize main number.
+  if(!prizes.consolationNumber&&header.first)prizes.consolationNumber=header.first.main;
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
   if(header.first){$("first-prefix").value=header.first.prefix;$("first-alpha").value=header.first.alphabet;$("first-main").value=header.first.main}
