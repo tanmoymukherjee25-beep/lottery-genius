@@ -349,7 +349,8 @@ function assessResultCompleteness(fields){
   ["5th prize",String(fields.fifth||""),100]
  ];
  const sections=specs.map(([label,raw,expected],index)=>{
-  const tokens=index===0?(raw.split("|").some(Boolean)?[raw]:[]):raw.trim()?raw.trim().split(/[,;\s]+/).filter(Boolean):[];
+  const hasFirstSerialData=String(fields.firstPrefix||"").trim()!==""||String(fields.firstMain||"").trim()!=="";
+  const tokens=index===0?(hasFirstSerialData?[raw]:[]):raw.trim()?raw.trim().split(/[,;\s]+/).filter(Boolean):[];
   const length=index===1||index===2?5:4;
   const invalid=index===0?(tokens.length&&!/^\d{2}\|[A-EGHJKL]\|\d{5}$/.test(tokens[0])?tokens.length:0):tokens.filter(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)).length;
   const seen=new Set(),duplicates=[];
