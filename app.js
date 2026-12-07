@@ -85,7 +85,7 @@ async function purchaseView(editId=null){const today=localDate(),all=await getAl
 <div class="cost-line"><span>Purchase total</span><strong id="purchase-total">₹35</strong></div>
 <p class="form-note" id="group-note"></p>
 <div class="row"><h3>Enter ticket numbers</h3><span class="muted">One row per ticket</span></div>
-<div class="ticket-scan-tools"><button class="secondary" id="scan-ticket-photo" type="button">▧ Scan ticket photo (OCR)</button><input id="ticket-photo" type="file" accept="image/*" capture="environment" hidden><span id="ticket-scan-status" class="form-note" aria-live="polite">Scan a clear ticket photo, then review every extracted number before saving.</span></div><div id="ticket-rows" class="ticket-rows"></div>
+<div class="ticket-scan-tools"><button class="secondary" id="scan-ticket-photo" type="button">▧ Scan ticket photo (OCR)</button><input id="ticket-photo" type="file" accept="image/*" capture="environment" hidden><span id="ticket-scan-status" class="form-note" aria-live="polite">Scan the ticket photo or enter the visible start/end serial ranges below.</span></div><div class="range-entry"><label for="ticket-ranges">Ticket serial range(s) · one range per line</label><textarea id="ticket-ranges" rows="3" placeholder="70G 66165 - 70L 66165&#10;74A 46876 - 74E 46876"></textarea><button class="secondary" id="generate-ranges" type="button">Generate tickets from ranges</button><small>Only matching prefix and 5-digit number ranges are expanded. Review all generated tickets before saving.</small></div><div id="ticket-rows" class="ticket-rows"></div>
 <label class="full-label">Remarks (optional)<input id="remarks" maxlength="160" placeholder="Shop, series or other note"></label>
 <p class="form-error" id="form-error" role="alert"></p>
 <button class="primary save-purchase" type="submit">${editing?"Save purchase changes":"Review & save purchase"}</button><button class="secondary result-cancel" id="cancel-purchase-edit" type="button" ${editing?"":"hidden"}>Cancel editing</button>
@@ -96,6 +96,26 @@ function refresh(){const isDear=type.value==="dear";$("draw-time-wrap").hidden=!
 [type,date,time,qty,group].forEach(el=>el.addEventListener("change",refresh));
 $("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
 $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
+ $("generate-ranges").addEventListener("click",()=>{
+  const status=$("ticket-scan-status"),raw=$("ticket-ranges").value.trim(),quantity=Number($("quantity").value);
+  const lines=raw.split(/\\n+/).map(x=>x.trim()).filter(Boolean),generated=[];
+  if(!lines.length){status.textContent="Enter one start-to-end range per line.";return}
+  for(let i=0;i<lines.length;i++){
+   const m=lines[i].toUpperCase().match(/^(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})\\s*(?:TO|THRU|UNTIL|[-–—])\\s*(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})$/);
+   if(!m){status.textContent="Range "+(i+1)+" is invalid. Example: 70G 66165 - 70L 66165";return}
+   if(m[1]!==m[4]||m[3]!==m[6]){status.textContent="Range "+(i+1)+" must have the same prefix and 5-digit number at both ends.";return}
+   const a=ALPHABETS.indexOf(m[2]),b=ALPHABETS.indexOf(m[5]);
+   if(a<0||b<a){status.textContent="Range "+(i+1)+" has an invalid or reversed alphabet range.";return}
+   for(let n=a;n<=b;n++)generated.push({prefix:m[1],alphabet:ALPHABETS[n],main:m[3]});
+  }
+  if(generated.length!==quantity){status.textContent="These ranges generate "+generated.length+" tickets, but quantity is set to "+quantity+". Change quantity to match; nothing has been saved.";return}
+  const keys=generated.map(t=>t.prefix+"-"+t.alphabet+"-"+t.main);
+  if(new Set(keys).size!==keys.length){status.textContent="Duplicate ticket numbers found across ranges. Please correct them.";return}
+  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")];
+  generated.forEach((t,i)=>{rows[i].querySelector("[data-prefix]").value=t.prefix;rows[i].querySelector("[data-alpha]").value=t.alphabet;rows[i].querySelector("[data-main]").value=t.main});
+  status.textContent=generated.length+" ticket(s) generated from "+lines.length+" range(s). Review every ticket before saving.";
+  $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});notify("Ticket ranges generated. Please review before saving.");
+ });
 $("purchase-form").addEventListener("submit",e=>savePurchase(e,editing));if(editing)$("cancel-purchase-edit").addEventListener("click",()=>historyView());refresh();if(editing){oldTickets.forEach((t,i)=>{const row=$("ticket-rows").children[i];if(row){row.querySelector("[data-prefix]").value=t.prefix||"";row.querySelector("[data-alpha]").value=t.alphabet||"A";row.querySelector("[data-main]").value=t.main||""}})}}
 let ticketOcrWorkerPromise=null;
 function loadTicketOcr(){
