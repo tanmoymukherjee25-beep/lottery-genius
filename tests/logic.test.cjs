@@ -50,7 +50,7 @@ test('consolation uses explicit consolation number and falls back for legacy res
   assert.equal(getTicketOutcome(ticket,{...base,consolationNumber:'88888'}),null);
   assert.deepEqual(getTicketOutcome(ticket,base),null);
   const legacyTicket={...ticket,main:'11111'};
-  assert.deepEqual(getTicketOutcome(legacyTicket,base),{name:'Consolation',amount:10000000});
+  assert.deepEqual(getTicketOutcome(legacyTicket,base),{name:'Consolation',amount:1000});
   const explicitFirst={...base,consolationNumber:'77777',firstPrize:{prefix:'91',alphabet:'A',main:'77777'}};
   assert.deepEqual(getTicketOutcome(ticket,explicitFirst),{name:'1st Prize',amount:10000000});
 });
