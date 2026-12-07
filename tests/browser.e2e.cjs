@@ -437,7 +437,7 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   assert.equal(await page.locator('#first-prefix').inputValue(),'99');
   assert.equal(await page.locator('#first-alpha').inputValue(),'A');
   assert.equal(await page.locator('#first-main').inputValue(),'25246');
-  assert.equal(await page.locator('#fifth-numbers').inputValue().split(',').length,99);
+  assert.equal((await page.locator('#fifth-numbers').inputValue()).split(',').length,99);
   assert.equal(await page.locator('#result-form button[type="submit"]').count(),1);
   assert.equal(await page.evaluate(()=>window.__mockOcr.calls),23);
   const savedResults=await page.evaluate(async()=>{
