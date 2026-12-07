@@ -239,3 +239,9 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 - Important distinction: GitHub Actions has not yet run the latest 14-test branch head, so the 14/14 result above is an independent runtime check, not a latest-commit CI result.
 - The earlier test failure at commit `8b3cf947` was a stale incorrect test expectation for consolation amount; the corrected suite subsequently passed 11/11 in GitHub Actions.
 - Browser/IndexedDB transaction, Android camera/gallery OCR, and Google Drive round-trip acceptance tests remain outstanding.
+
+
+## Google Drive restore file-selection hardening
+- The Drive app-data folder can contain files other than Lottery Genius backups. Restore now queries only non-trashed files whose names contain the app's `lottery-genius-backup-` prefix, then independently filters candidates by that prefix and JSON MIME type before choosing the newest file.
+- Added a regression test covering unrelated app-data files, wrong MIME types, newest-backup selection, and empty input.
+- This is a source-level and pure-logic safeguard. A live Google OAuth/Drive backup-restore round trip is still outstanding.
