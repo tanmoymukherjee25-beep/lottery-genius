@@ -72,3 +72,15 @@ test('backup accepts valid records and rejects malformed or unsafe record IDs', 
   assert.throws(()=>validateBackup({...valid,schemaVersion:99}));
   assert.throws(()=>validateBackup({...valid,app:'Other App'}));
 });
+
+
+test('purchase edit and delete paths clean alerts linked to replaced ticket IDs', () => {
+  assert.match(source, /oldTicketIds=new Set\(oldTickets\.map\(r=>r\.id\)\)/);
+  assert.match(source, /r\.type==="alert"&&oldTicketIds\.has\(r\.ticketId\)/);
+  assert.match(source, /ticketIds=new Set\(linkedTickets\.map\(r=>r\.id\)\)/);
+  assert.match(source, /r\.type==="alert"&&ticketIds\.has\(r\.ticketId\)/);
+});
+
+test('history uses the shared prize and consolation outcome resolver', () => {
+  assert.match(source, /const p=getTicketOutcome\(t,r\);return \{ticket:t,checked:true,prize:p\};/);
+});
