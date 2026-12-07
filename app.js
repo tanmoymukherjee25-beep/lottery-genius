@@ -438,7 +438,7 @@ async function scanResultPhoto(file){
   for(const psm of ["6","11"]){
    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
    const candidate=(await worker.recognize(regions[2].canvas)).data.text||"";
-   const count=(candidate.match(/(?<!\\d)\\d{4}(?!\\d)/g)||[]).length;
+   const count=(candidate.match(/(?<!\d)\d{4}(?!\d)/g)||[]).length;
    fifthCandidates.push({text:candidate,count,psm});
   }
   const fifthChoice=fifthCandidates.find(x=>x.count===100)||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
