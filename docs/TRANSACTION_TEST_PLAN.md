@@ -166,3 +166,8 @@ GitHub Actions run **47923614329** passed with 46/46 logic/IndexedDB tests, 3/3 
 ### Result-image preprocessing and quality regression
 
 Run **47924651581** passed: 46/46 logic/IndexedDB tests, 4/4 Chromium browser tests, and JavaScript syntax validation. New browser-level synthetic canvas checks verify fine rotation canvas geometry and low-light/low-detail warnings. The scan evaluates 0°/90°/180°/270° and then -4°/-2°/0°/+2°/+4° fine deskew candidates; only the selected header text is used. Quality is measured from original pixels before enhancement. Tests do not establish Tesseract accuracy on real photos. Full perspective/keystone correction remains unimplemented pending a dependable corner detector; Android camera/gallery acceptance remains required.
+
+
+### Manual poster perspective correction
+
+Run **47925585545** passed: 46/46 logic/IndexedDB tests, 5/5 Chromium browser tests, and JavaScript syntax validation. The new browser test rectifies a synthetic trapezoidal poster and checks output dimensions/content, plus rejection of incomplete and crossed corner selections. The result-photo panel now offers optional manual TL → TR → BR → BL corner selection and projective warp before OCR. The normal OCR path remains available. These synthetic tests do not establish Tesseract recognition accuracy on real poster photos or Android devices; manual device acceptance remains required.
