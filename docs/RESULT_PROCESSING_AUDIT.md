@@ -196,3 +196,16 @@ The save flow now captures the existing result and, when its draw identity chang
 A synthetic OCR parser regression was also added to check leading-zero preservation, first-prize serial parsing, consolation parsing, draw metadata, and extraction of all expected prize-list counts.
 
 These are committed source changes and regression cases. The connected GitHub integration has not returned a workflow run for the latest push, so the automated suite remains unverified. IndexedDB/browser execution and Android acceptance remain outstanding.
+
+
+## Critical shared-resolver scope defect — found and corrected
+
+A deeper source inspection found that the previous insertion had accidentally placed `getTicketOutcome` inside the body of `getTicketPrize`, rather than defining it as a top-level function. This meant call sites such as the dashboard and history could encounter a missing-function runtime error even though the source-level assertions were present.
+
+Correction committed on the development branch:
+- Closed `getTicketPrize` before declaring `getTicketOutcome`.
+- Kept the resolver at top level so dashboard, history and result-match flows can call it.
+- Corrected the legacy-consolation test expectation to ₹1,000 (not the first-prize amount).
+- Corrected the synthetic OCR fixture to join lines with actual newline characters; the prior fixture joined with literal backslash-n text and did not faithfully simulate OCR output.
+
+This is a source-level correction only. The GitHub Actions history shows repeated `startup_failure` results for prior runs, which means the runner did not reach the test steps. A new run was queued after the latest test-fixture commit; it must complete successfully before claiming automated validation. Real-browser IndexedDB and Android tests remain outstanding.
