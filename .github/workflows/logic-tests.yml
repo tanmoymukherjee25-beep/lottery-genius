@@ -9,12 +9,17 @@ on:
     branches:
       - release/2.6.0-result-processing
 
+concurrency:
+  group: lottery-genius-logic-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   logic-tests:
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    runs-on: ubuntu-22.04
     steps:
       - name: Check out branch
         uses: actions/checkout@v4
