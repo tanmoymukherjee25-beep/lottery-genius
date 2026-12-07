@@ -69,3 +69,28 @@ The three supplied posters were processed using the same approximate header / pr
 - Sikkim 6 PM: header OCR found draw number 62, date 07/12/26 and the first-prize serial in one pass. The fifth-prize crop yielded 101 distinct four-digit tokens, indicating a likely promotional/footer false positive or OCR duplication.
 
 These raw token counts are diagnostic only; they are not a verified app extraction score. The form's exact-count validation must continue to block saving unless the user verifies and corrects all prize sections. First-prize serial, metadata and all prize numbers still require manual visual verification. Android camera/gallery behaviour, complete browser flow, prize matching, winning alerts and backup/restore regression tests remain outstanding.
+
+## Follow-up OCR tuning — three supplied poster images
+
+The three user-supplied poster images were located in the working runtime and tested with local Tesseract using the same region boundaries as the app, with multiple page-segmentation settings and scale factors. This is a useful image-level diagnostic, but it is not a substitute for running the exact Tesseract.js browser workflow on Android.
+
+Changes made:
+- Header and 2nd–4th prize regions now use a smaller enlargement factor, based on the best header serial recognition observed in the three samples.
+- The 5th-prize region uses a larger enlargement factor.
+- The 5th-prize grid is OCR'd twice (page segmentation modes 6 and 11). If either pass returns exactly 100 four-digit tokens, the mode-11 pass is preferred when it also has an exact count. Otherwise, the closest count is shown and the normal save validation still blocks incomplete/over-count data.
+- A parser defect where draw-number output referenced an undeclared variable was fixed. Draw number is now explicitly extracted from a labelled DRAW NO / DRAW NUMBER line.
+
+Local Tesseract diagnostic at the tuned image scale:
+- Header serial: all three sample serials were recoverable in at least one tested scale/segmentation combination: 99A 25246, 79B 76692, and 97B 99983.
+- Fifth-prize table: the mode-11 pass returned 100 four-digit tokens for each of the three posters. This count alone does not prove every token is correct; manual visual verification remains mandatory.
+- The 2nd–4th prize area is not yet consistently perfect. Some 3rd/4th values were missed or misread in local OCR, so exact-count validation and manual correction remain important.
+
+Regression checks run after the code changes:
+- app.js syntax: pass.
+- sw.js syntax: pass.
+- Winner-location UI/OCR references: none.
+- Parser unit tests across all three known first-prize serials, dates and draw numbers: pass.
+- Prize matching tests for 1st through 5th, no-prize, and overlapping-category precedence: pass.
+- Leading-zero preservation test: pass.
+
+Still outstanding: exact browser/Tesseract.js OCR validation, Android camera/gallery/files behaviour, complete save/edit/duplicate-result flows, real IndexedDB backup/restore round trip, and winning-alert timing against real purchase timestamps. Version 2.6.0 is not ready for release.
