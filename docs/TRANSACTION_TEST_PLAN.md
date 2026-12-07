@@ -62,3 +62,11 @@ Use distinct synthetic tickets so each precedence case can be isolated.
 ## Release decision
 
 Do not label 2.6.0 release-ready until every applicable checkbox above is completed and the tester records the actual outcome. A JavaScript syntax pass or isolated logic test is not evidence of a full IndexedDB/browser transaction pass.
+
+
+## Additional backup validation regression cases
+
+- [ ] A backup with duplicate record IDs is rejected before current data is touched.
+- [ ] A backup containing an unsupported record type is rejected before current data is touched.
+- [ ] A backup containing a missing, zero, negative, fractional or unsafe-integer ID is rejected before current data is touched.
+- [ ] A valid backup containing all supported record types restores successfully and preserves IDs.
