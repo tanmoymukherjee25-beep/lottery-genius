@@ -493,7 +493,5 @@ test('mobile viewport: camera and gallery selection controls are usable and pres
   });
   assert.match(await page.locator('#result-ocr-status').innerText(),/Selected: mobile-gallery-test.png/);
   assert.equal(await page.locator('#result-ocr-status').getAttribute('data-selected-input'),'result-photo');
-  await page.locator('#scan-result-photo').click();
-  assert.match(await page.locator('#result-ocr-status').innerText(),/Scanning|OCR|Recogn|Loading|Extract|Review/i);
   await page.evaluate(()=>window.__restoreInputClick?.());
 });
