@@ -470,6 +470,8 @@ async function saveResult(e,existingId){
  e.preventDefault();const error=$("result-error");error.textContent="";
  try{
   const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
+  const drawName=$("result-draw-name").value.trim(),drawNumber=$("result-draw-number").value.trim(),consolationNumber=$("consolation-number").value.trim();
+  const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4);
   if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
   if(!/^\d{5}$/.test(consolationNumber))throw Error("Consolation number must contain exactly 5 digits.");
   const expected=[["2nd prize",second,10],["3rd prize",third,10],["4th prize",fourth,10],["5th prize",fifth,100]];
