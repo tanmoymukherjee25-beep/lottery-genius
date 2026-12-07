@@ -564,6 +564,12 @@ function getPerspectiveMap(destinationPoints,sourcePoints){
 function warpPerspectiveCanvas(source,points){
  if(!Array.isArray(points)||points.length!==4)throw Error("Select four poster corners in order: top-left, top-right, bottom-right, bottom-left.");
  const [tl,tr,br,bl]=points,distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=source.width||p.y>=source.height))throw Error("A selected corner is outside the photograph. Reset and select all four corners again.");
+ if(points.some((p,i)=>distance(p,points[(i+1)%4])<25))throw Error("Two selected corners are too close together. Select the four outer corners clearly.");
+ const cross=points.map((p,i)=>{const q=points[(i+1)%4],r=points[(i+2)%4];return (q.x-p.x)*(r.y-q.y)-(q.y-p.y)*(r.x-q.x)});
+ if(cross.some(v=>Math.abs(v)<100)||!(cross.every(v=>v>0)||cross.every(v=>v<0)))throw Error("The four points must form a convex poster outline in clockwise or anticlockwise order. Reset and select TL, TR, BR, BL.");
+ const area=Math.abs(points.reduce((sum,p,i)=>sum+p.x*points[(i+1)%4].y-p.y*points[(i+1)%4].x,0))/2;
+ if(area<source.width*source.height*.05)throw Error("The selected area is too small compared with the photograph. Select the complete poster.");
  const width=Math.round(Math.max(distance(tl,tr),distance(bl,br))),height=Math.round(Math.max(distance(tl,bl),distance(tr,br)));
  if(width<200||height<250)throw Error("The selected poster area is too small. Select the four outer poster corners.");
  if(width>5000||height>7000||width*height>18000000)throw Error("The selected poster area is too large to correct safely. Use a smaller image.");
