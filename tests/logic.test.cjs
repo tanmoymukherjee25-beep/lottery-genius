@@ -19,6 +19,7 @@ function extractFunction(name) {
 
 const VERSION = 1;
 const getTicketPrize = new Function(`${extractFunction('getTicketPrize')}; return getTicketPrize;`)();
+const getTicketOutcome = new Function(`${extractFunction('getTicketPrize')}\n${extractFunction('getTicketOutcome')}; return getTicketOutcome;`)();
 const validateBackup = new Function('VERSION', `${extractFunction('validateBackup')}; return validateBackup;`)(VERSION);
 
 test('1st prize requires prefix, alphabet and all five digits', () => {
@@ -39,6 +40,19 @@ test('3rd, 4th and 5th prizes match final four digits with correct precedence', 
   assert.equal(getTicketPrize(ticket,{...base,thirdNumbers:['4321'],fourthNumbers:['4321'],fifthNumbers:['4321']}).name,'3rd Prize');
   assert.equal(getTicketPrize(ticket,{...base,thirdNumbers:[],fourthNumbers:['4321'],fifthNumbers:['4321']}).name,'4th Prize');
   assert.equal(getTicketPrize(ticket,{...base,thirdNumbers:[],fourthNumbers:[],fifthNumbers:['4321']}).name,'5th Prize');
+});
+
+
+test('consolation uses explicit consolation number and falls back for legacy results', () => {
+  const ticket={prefix:'91',alphabet:'A',main:'77777'};
+  const base={firstPrize:{prefix:'82',alphabet:'J',main:'11111'},secondNumbers:[],thirdNumbers:[],fourthNumbers:[],fifthNumbers:[]};
+  assert.deepEqual(getTicketOutcome(ticket,{...base,consolationNumber:'77777'}),{name:'Consolation',amount:1000});
+  assert.equal(getTicketOutcome(ticket,{...base,consolationNumber:'88888'}),null);
+  assert.deepEqual(getTicketOutcome(ticket,base),null);
+  const legacyTicket={...ticket,main:'11111'};
+  assert.deepEqual(getTicketOutcome(legacyTicket,base),{name:'Consolation',amount:10000000});
+  const explicitFirst={...base,consolationNumber:'77777',firstPrize:{prefix:'91',alphabet:'A',main:'77777'}};
+  assert.deepEqual(getTicketOutcome(ticket,explicitFirst),{name:'1st Prize',amount:10000000});
 });
 
 test('backup accepts valid records and rejects malformed or unsafe record IDs', () => {
