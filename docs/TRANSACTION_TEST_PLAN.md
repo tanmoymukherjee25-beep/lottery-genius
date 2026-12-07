@@ -161,3 +161,8 @@ Run **47922677709** passed with 44/44 logic/IndexedDB tests, 3/3 Chromium browse
 ### First-prize serial, draw metadata and orientation checks
 
 GitHub Actions run **47923614329** passed with 46/46 logic/IndexedDB tests, 3/3 Chromium browser tests, and JavaScript syntax validation. New tests verify first-prize serial, date, draw number and official time parsing for all three supplied poster header patterns, plus header-quality scoring. The image pipeline now evaluates 0°, 90°, 180° and 270° orientations and runs multiple OCR modes on dedicated serial and metadata crops. This is not proof of real-image OCR accuracy; perspective correction and Android device acceptance remain outstanding.
+
+
+### Result-image preprocessing and quality regression
+
+Run **47924651581** passed: 46/46 logic/IndexedDB tests, 4/4 Chromium browser tests, and JavaScript syntax validation. New browser-level synthetic canvas checks verify fine rotation canvas geometry and low-light/low-detail warnings. The scan evaluates 0°/90°/180°/270° and then -4°/-2°/0°/+2°/+4° fine deskew candidates; only the selected header text is used. Quality is measured from original pixels before enhancement. Tests do not establish Tesseract accuracy on real photos. Full perspective/keystone correction remains unimplemented pending a dependable corner detector; Android camera/gallery acceptance remains required.
