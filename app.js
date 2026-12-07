@@ -393,7 +393,7 @@ function resultOcrDigits(text){
   const findSection=n=>{const re=new RegExp("(?:^|\\b)"+n+"\\s*(?:ST|ND|RD|TH)?\\s*(?:PRIZE|PRIZE AMOUNT)","i");return lines.findIndex(x=>re.test(x))};
   const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]},keys=["second","third","fourth","fifth"];
   for(let i=0;i<4;i++){if(starts[i]<0)continue;const end=starts.slice(i+1).find(n=>n>starts[i]),section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");values[keys[i]]=[...new Set(section.match(rx)||[])];}
-  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})\s*([A-EGHJKL])\s*(\d{5})(?!\d)/);
+  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})[\s-]*([A-EGHJKL])[\s-]*(\d{5})(?!\d)/);
   const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
   const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
   const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
