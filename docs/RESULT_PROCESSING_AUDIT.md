@@ -12,7 +12,7 @@ Production/default branch is unchanged.
 - Draw results are stored as result records in the same object store.
 - Backup/restore serializes the records array; changes must remain backward-compatible with schema version 1 unless a migration is deliberately designed.
 - Dear Lottery has 1 PM and 8 PM draws; Sikkim has 6 PM draws.
-- Result entry already stores first-prize winner location, consolation number, draw number/name/date/time, prize number arrays, OCR text and verification timestamp.
+- Result entry stores consolation number, draw number/name/date/time, prize number arrays, OCR text and verification timestamp. Winner-location capture is intentionally out of scope for this release.
 - Existing matcher applies 1st > 2nd > 3rd > 4th > 5th prize precedence. Consolation is checked after those prize matches.
 - Winning alerts are restricted to 1st and 2nd prizes.
 
