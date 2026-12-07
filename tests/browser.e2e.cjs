@@ -31,7 +31,7 @@ test.after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-test('browser smoke: purchase, result matching, edit and delete work with browser IndexedDB', async t => {
+test('browser end-to-end: purchase/result creation, editing, matching and targeted deletion', async t => {
   const browser = await chromium.launch({ headless:true });
   t.after(async () => browser.close());
   const context = await browser.newContext({ acceptDownloads:true });
@@ -65,6 +65,24 @@ test('browser smoke: purchase, result matching, edit and delete work with browse
   assert.match(await page.locator('#total-spent').textContent(), /35/);
   assert.equal(await page.locator('.history-card').count(), 1);
 
+  // Edit the purchase through the UI and verify the ticket set is replaced, not duplicated.
+  await page.locator('[data-edit-purchase]').click();
+  await page.locator('#remarks').fill('Edited browser test purchase');
+  await page.locator('.ticket-entry').nth(1).locator('[data-main]').fill('23457');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#purchase-form button[type="submit"]').click();
+  await page.locator('.history-card').waitFor();
+  const editedPurchase = await page.evaluate(async () => {
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return {purchases:rows.filter(x=>x.type==='purchase'),tickets:rows.filter(x=>x.type==='ticket')};
+  });
+  assert.equal(editedPurchase.purchases.length,1);
+  assert.equal(editedPurchase.tickets.length,5);
+  assert.equal(editedPurchase.tickets.filter(x=>x.main==='23457').length,1);
+  assert.equal(editedPurchase.tickets.filter(x=>x.main==='23456').length,0);
+
   // Re-open the result form and save a complete dummy draw result.
   await page.locator('[data-view="results"]').click();
   await page.locator('#result-date').fill(today);
@@ -82,6 +100,25 @@ test('browser smoke: purchase, result matching, edit and delete work with browse
   await page.locator('.match-row').first().waitFor();
   assert.match(await page.locator('.match-row').first().textContent(), /1st Prize/);
   assert.match(await page.locator('.match-summary').textContent(), /1\s*Winning tickets/i);
+
+  // Edit the saved result and verify its IndexedDB identity remains stable.
+  await page.locator('#back-result-history').click();
+  await page.locator('[data-edit-result]').waitFor();
+  const originalResultId = await page.locator('[data-edit-result]').getAttribute('data-edit-result');
+  await page.locator('[data-edit-result]').click();
+  await page.locator('#result-draw-number').fill('77');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#result-form button[type="submit"]').click();
+  await page.locator('.match-summary').waitFor();
+  const editedResult = await page.evaluate(async () => {
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return rows.filter(x=>x.type==='result');
+  });
+  assert.equal(editedResult.length,1);
+  assert.equal(String(editedResult[0].id),originalResultId);
+  assert.equal(editedResult[0].drawNumber,'77');
 
   // Result and ticket records remain visible in the real browser's IndexedDB-backed history.
   await page.locator('[data-view="history"]').click();
@@ -104,6 +141,20 @@ test('browser smoke: purchase, result matching, edit and delete work with browse
   assert.equal(stored.filter(x=>x.type==='ticket').length,0);
   assert.equal(stored.filter(x=>x.type==='purchase').length,0);
   assert.equal(stored.filter(x=>x.type==='result').length,1);
+
+  // Delete the result independently; the preceding purchase deletion must not have removed it.
+  await page.locator('[data-view="results"]').click();
+  await page.locator('[data-delete-result]').waitFor();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-delete-result]').click();
+  await page.locator('#result-history').getByText('No draw results saved yet.').waitFor();
+  const remainingResults = await page.evaluate(async () => {
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return rows.filter(x=>x.type==='result').length;
+  });
+  assert.equal(remainingResults,0);
   assert.deepEqual(pageErrors, []);
   await context.close();
 });
