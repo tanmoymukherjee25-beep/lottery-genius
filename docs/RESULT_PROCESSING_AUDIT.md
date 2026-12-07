@@ -389,3 +389,22 @@ GitHub Actions run **47915773138** passed:
 - App JavaScript syntax check.
 
 The browser suite now covers purchase create/edit/delete; result create/edit/match/delete; local backup export/restore and malformed-backup rejection; mocked Drive upload/restore; and offline cached app-shell reload. Real Google OAuth/Drive, OCR quality, Android camera/gallery and Android device acceptance remain outstanding.
+
+
+## OCR extraction hardening — 8 December 2026
+
+Reviewed the result OCR path end-to-end and found an important cropped-region mismatch: the 5th-prize image crop can exclude its heading, but the generic parser only returned fifth-prize numbers when it found a "5TH PRIZE" heading. Added a dedicated standalone fixed-width number extractor and now use it for the fifth-prize crop and OCR candidate scoring. This allows the 100 four-digit values to be extracted even when the heading is outside the crop.
+
+Also added explicit currency/payout-label removal before prize-section number extraction, so a printed prize amount such as ₹10,000 is not mistaken for a 2nd-prize winning number. Leading zeroes are retained and duplicate OCR tokens are collapsed.
+
+Added three regression tests:
+- 100-value fifth-prize crop with no heading.
+- 2nd-prize payout amount excluded while all ten winning numbers are retained.
+- OCR O-to-zero normalization and duplicate removal.
+
+The first CI attempt caught a regular-expression escaping regression in the parser rewrite; it was corrected before the successful run. GitHub Actions run **47916593377** passed:
+- 36/36 logic and IndexedDB tests.
+- 2/2 Chromium browser integration tests.
+- JavaScript syntax check.
+
+This validates parsing behavior against synthetic OCR text. It does not measure recognition accuracy on real ticket/result photographs; controlled image samples and Android camera/gallery testing remain required.
