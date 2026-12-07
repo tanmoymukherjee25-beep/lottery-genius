@@ -124,3 +124,19 @@ test('editing a result to another draw removes alerts from the old draw in the s
   assert.match(source, /oldKey!==newKey/);
   assert.match(source, /x\.type==="alert"&&x\.drawKey===oldKey/);
 });
+
+test('official draw schedule and ticket quantity rules remain intact', () => {
+  assert.match(source, /const QUANTITIES=\[5,10,20,25,30,50,100,200\]/);
+  assert.match(source, /const DEAR_1=\["Rise Monday","Shine Tuesday","Spark Wednesday","Star Thursday","Victory Friday","Vision Saturday","Wish Sunday"\]/);
+  assert.match(source, /const DEAR_8=\["Clover Monday","Destiny Tuesday","Dream Wednesday","Lucky Thursday","Horizon Friday","Fortunate Saturday","Lucky Sunday"\]/);
+  assert.match(source, /function alphabetsFor\(q,group\)/);
+  assert.match(source, /function allowedGroup\(q\)/);
+});
+
+test('winning alerts are restricted to current-day eligible 1st and 2nd prize tickets', () => {
+  const alertFn = extractFunction('syncWinningAlerts');
+  assert.match(alertFn, /result\.drawDate===localDate\(\)/);
+  assert.match(alertFn, /resultSavedAt>=drawAt/);
+  assert.match(alertFn, /purchasedAt>drawAt/);
+  assert.match(alertFn, /\["1st Prize","2nd Prize"\]\.includes\(prize\.name\)/);
+});
