@@ -341,7 +341,6 @@ function resultView(editId=null){
     <label>Prefix number<input id="first-prefix" inputmode="numeric" maxlength="2" placeholder="91" value="${esc(d.firstPrize?.prefix||"")}" required></label>
     <label>Alphabet<select id="first-alpha">${ALPHABETS.map(a=>'<option value="'+a+'">'+a+'</option>').join("")}</select></label>
     <label class="wide-field">Main 5-digit number<input id="first-main" inputmode="numeric" maxlength="5" placeholder="12345" value="${esc(d.firstPrize?.main||"")}" required></label>
-    <label class="wide-field">1st-prize winner location<input id="first-location" maxlength="120" placeholder="Enter location shown on official result" value="${esc(d.firstPrizeLocation||"")}"></label>
    </div>
    <h3>Consolation prize · ₹1,000</h3><p class="form-note">Capture the official consolation 5-digit number separately. If blank on an older record, matching falls back to the 1st-prize main number.</p>
    <label class="full-label">Consolation number<input id="consolation-number" inputmode="numeric" maxlength="5" placeholder="Same as 1st-prize main number when applicable" value="${esc(d.consolationNumber||d.firstPrize?.main||"")}"></label>
@@ -395,11 +394,12 @@ function resultOcrDigits(text){
   for(let i=0;i<4;i++){if(starts[i]<0)continue;const end=starts.slice(i+1).find(n=>n>starts[i]),section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");values[keys[i]]=[...new Set(section.match(rx)||[])];}
   const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})\s*([A-EGHJKL])\s*(\d{5})(?!\d)/);
   const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
-  const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=dateText.match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2})\b/);
-  const drawDate=dateMatch?dateMatch[3]+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
-  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i),timeMatch=timeText.match(/\b(1|6|8)\s*:?00?\s*(AM|PM)\b/i);
-  const drawTime=timeMatch?(timeMatch[1]==="1"?"1pm":timeMatch[1]==="6"?"6pm":"8pm"):"";
-  const drawNoText=labelled(/\b(?:DRAW NO|DRAW NUMBER|DRAW #)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.-]?\s*(\d{1,6})/i);
+  const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
+  const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
+  const drawDate=dateMatch?year+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
+  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*:?00?\s*(AM|PM)\b|\b(1|6|8)\s*PM\b/i);
+  const timeHour=timeMatch?(timeMatch[1]||timeMatch[3]):"";
+  const drawTime=timeHour?(timeHour==="1"?"1pm":timeHour==="6"?"6pm":"8pm"):"";
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
@@ -452,14 +452,13 @@ async function saveResult(e,existingId){
  try{
   const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
   if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
-  const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4),drawTime=lottery==="sikkim"?"6pm":time,drawName=$("result-draw-name").value.trim()||drawLabel(lottery,drawTime,date),drawNumber=$("result-draw-number").value.trim(),consolationNumber=$("consolation-number").value.trim()||main,firstPrizeLocation=$("first-location").value.trim();
   if(!/^\d{5}$/.test(consolationNumber))throw Error("Consolation number must contain exactly 5 digits.");
   const expected=[["2nd prize",second,10],["3rd prize",third,10],["4th prize",fourth,10],["5th prize",fifth,100]];
   const incomplete=expected.filter(([label,values,count])=>values.length!==count);
   if(incomplete.length)throw Error("Result is incomplete: "+incomplete.map(([label,values,count])=>label+" has "+values.length+" of "+count).join("; ")+". Complete and verify every section before saving.");
   const all=await getAll(),duplicate=all.find(r=>r.type==="result"&&r.id!==Number(existingId)&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);
   if(duplicate)throw Error("A result is already saved for this draw. Use Edit in Saved draw results.");
-  const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},consolationNumber,firstPrizeLocation,drawNumber,secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,entryMethod:$("result-ocr-status").dataset.entryMethod||"manual",sourceFileName:$("result-ocr-status").dataset.fileName||"",ocrText:$("result-ocr-status").dataset.rawText||"",verifiedAt:new Date().toISOString(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},consolationNumber,drawNumber,secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,entryMethod:$("result-ocr-status").dataset.entryMethod||"manual",sourceFileName:$("result-ocr-status").dataset.fileName||"",ocrText:$("result-ocr-status").dataset.rawText||"",verifiedAt:new Date().toISOString(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   if(!confirm((existingId?"Update":"Save")+" official result for "+drawName+" and check matching tickets?"))return;
   const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);if(existingId)store.delete(Number(existingId));store.add(result);
   await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save draw result."));tx.onabort=()=>reject(tx.error||Error("Save cancelled."))});
