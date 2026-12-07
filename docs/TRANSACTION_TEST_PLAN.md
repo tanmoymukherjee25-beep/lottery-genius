@@ -71,6 +71,7 @@ Do not label 2.6.0 release-ready until every applicable checkbox above is comple
 - [ ] A backup containing an unsupported record type is rejected before current data is touched.
 - [ ] A backup containing a missing, zero, negative, fractional or unsafe-integer ID is rejected before current data is touched.
 - [ ] A valid backup containing all supported record types restores successfully and preserves IDs.
+- [ ] If restore is interrupted by a storage/transaction failure, verify the previous local records remain intact and no partial replacement is visible.
 
 
 ## Automated checks
