@@ -185,7 +185,7 @@ test('browser integration: Google Drive backup and restore use validated app-dat
     })}}};
   });
   await page.route('https://accounts.google.com/**',route=>route.abort());
-  const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}).catch(()=>null);
+  const today='2026-12-08';
   await page.route('https://www.googleapis.com/**',async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.pathname==='/upload/drive/v3/files'&&request.method()==='POST'){
@@ -227,7 +227,6 @@ test('browser integration: Google Drive backup and restore use validated app-dat
     });
     db.close();
   });
-  await page.evaluate(()=>window.dispatchEvent(new Event('load')));
   await page.locator('[data-view="backup"]').click();
   await page.locator('#drive-connect').click();
   await page.getByText('Google Drive connected for this session.').waitFor();
