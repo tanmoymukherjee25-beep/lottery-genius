@@ -370,7 +370,7 @@ function resultView(editId=null){
   const updateResultCounts=()=>{
    const specs=[["first-prefix","first-main",1],["consolation-number",null,1],["second-numbers",null,10],["third-numbers",null,10],["fourth-numbers",null,10],["fifth-numbers",null,100]];
    const labels=["1st prize serial","Consolation","2nd prize","3rd prize","4th prize","5th prize"];
-   const counts=specs.map(([a,b])=>{if(b)return $(a).value.trim()&&$(b).value.trim()?1:0;const raw=$(a).value.trim();return raw?raw.split(/[,\\s]+/).filter(Boolean).length:0;});
+   const counts=specs.map(([a,b])=>{if(b)return $(a).value.trim()&&$(b).value.trim()?1:0;const raw=$(a).value.trim();return raw?raw.split(/[,\s]+/).filter(Boolean).length:0;});
    $("result-count-summary").innerHTML=labels.map((label,i)=>"<div>"+label+": <b>"+counts[i]+" / "+specs[i][2]+"</b></div>").join("");
   };
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).addEventListener("input",updateResultCounts));
