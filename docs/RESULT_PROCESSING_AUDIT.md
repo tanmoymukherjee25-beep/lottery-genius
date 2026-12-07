@@ -185,3 +185,14 @@ Validation status:
 - Changes are committed to `release/2.6.0-result-processing` only.
 - The new checks are part of the GitHub Actions suite, but no successful Actions run has yet been observed.
 - Real-browser IndexedDB transaction verification remains outstanding; do not treat source-level checks as proof of runtime transaction success.
+
+
+## Edited-result draw-identity cleanup
+
+A further review found an edge case: editing a saved result could change its lottery, date, or draw time. Alert reconciliation previously ran only for the newly saved draw, potentially leaving alerts attached to the old draw identity.
+
+The save flow now captures the existing result and, when its draw identity changes, deletes alerts for the old draw inside the same IndexedDB transaction that replaces the result. The normal alert reconciliation then runs for the new draw. A regression check covers this source path.
+
+A synthetic OCR parser regression was also added to check leading-zero preservation, first-prize serial parsing, consolation parsing, draw metadata, and extraction of all expected prize-list counts.
+
+These are committed source changes and regression cases. The connected GitHub integration has not returned a workflow run for the latest push, so the automated suite remains unverified. IndexedDB/browser execution and Android acceptance remain outstanding.
