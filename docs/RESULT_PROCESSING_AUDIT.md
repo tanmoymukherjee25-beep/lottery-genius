@@ -94,3 +94,7 @@ Regression checks run after the code changes:
 - Leading-zero preservation test: pass.
 
 Still outstanding: exact browser/Tesseract.js OCR validation, Android camera/gallery/files behaviour, complete save/edit/duplicate-result flows, real IndexedDB backup/restore round trip, and winning-alert timing against real purchase timestamps. Version 2.6.0 is not ready for release.
+
+## Winning-alert safeguard
+
+A review of the alert flow found that importing an old draw result could create alerts for historical tickets if those tickets had been purchased before the draw. The alert generator now exits unless the result draw date is the device's current local date, in addition to requiring the result to be saved after the draw time and the ticket purchase to predate the draw. This keeps imported historical results from generating new alerts. Full IndexedDB integration testing is still pending.
