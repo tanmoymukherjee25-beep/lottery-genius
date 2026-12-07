@@ -98,3 +98,20 @@ Still outstanding: exact browser/Tesseract.js OCR validation, Android camera/gal
 ## Winning-alert safeguard
 
 A review of the alert flow found that importing an old draw result could create alerts for historical tickets if those tickets had been purchased before the draw. The alert generator now exits unless the result draw date is the device's current local date, in addition to requiring the result to be saved after the draw time and the ticket purchase to predate the draw. This keeps imported historical results from generating new alerts. Full IndexedDB integration testing is still pending.
+
+## Result-save workflow review — runtime defects found and fixed
+
+A focused review of the save-result path exposed issues that syntax-only checks could not catch:
+
+1. The save handler referenced result form values (`consolationNumber`, `drawName`, `drawNumber`, and prize arrays) without reading them from the form. The handler now reads these fields and runs the existing digit-length parser before completeness checks.
+2. The duplicate-result check referenced `drawTime` while the form value was held in `time`. The save handler now normalizes the selected value into `drawTime`.
+3. The result-time selector did not offer 6 PM, and switching to Sikkim did not set the hidden selector to 6 PM. The selector now includes 1 PM, 6 PM and 8 PM; switching to Sikkim forces 6 PM, and switching back to Dear normalizes to 1 PM or 8 PM.
+
+Focused runtime checks:
+- Save handler successfully reaches the duplicate-result guard with all required fields populated and reports the expected duplicate message (rather than throwing a ReferenceError).
+- Prize matching tests: 1st through 5th prize, no prize, and highest-prize precedence: 7/7 pass.
+- Four-digit parser retains leading zeroes.
+- Sikkim 6 PM option and forced selection checks pass.
+- app.js and sw.js syntax checks pass.
+
+These checks are targeted code-level tests, not a full real-browser transaction test. The next remaining validation is a full save/edit/delete and IndexedDB backup/restore round trip with a browser-like test environment, followed by Android testing.
