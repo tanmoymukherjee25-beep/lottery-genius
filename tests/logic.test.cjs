@@ -221,3 +221,33 @@ test('putAll rejects an aborted restore and preserves the previous record set', 
   await assert.rejects(restore([{id:8,type:'ticket',failRestore:true}]), /Simulated storage failure/);
   assert.deepEqual(db.read(), before);
 });
+
+
+test('purchase save requires exact ticket rows and saves purchase plus tickets in one transaction', () => {
+  const savePurchase = extractFunction('savePurchase');
+  assert.match(savePurchase, /if\(rows\.length!==q\)/);
+  assert.match(savePurchase, /database\.transaction\(STORE,"readwrite"\)/);
+  assert.match(savePurchase, /request\.onsuccess=\(\)=>\{const purchaseId=request\.result;tickets\.forEach/);
+  assert.match(savePurchase, /tx\.oncomplete=resolve/);
+});
+
+test('result edits preserve the result record ID and original creation timestamp', () => {
+  const saveResult = extractFunction('saveResult');
+  assert.match(saveResult, /result\.id=Number\(existingId\)/);
+  assert.match(saveResult, /store\.put\(result\)/);
+  assert.match(saveResult, /else store\.add\(result\)/);
+  assert.match(saveResult, /createdAt:existingResult\?\.createdAt\|\|new Date\(\)\.toISOString\(\)/);
+  assert.doesNotMatch(saveResult, /store\.delete\(Number\(existingId\)\)/);
+});
+
+test('winning-alert eligibility uses the result last-updated timestamp', () => {
+  const alertFn = extractFunction('syncWinningAlerts');
+  assert.match(alertFn, /Date\.parse\(result\.updatedAt\|\|result\.createdAt\|\|""\)/);
+});
+
+test('result deletion removes only the selected result and its draw alerts transactionally', () => {
+  const deleteHandler = source.slice(source.indexOf('host.querySelectorAll("[data-delete-result]")'), source.indexOf('\n}\n\nfunction resultOcrDigits'));
+  assert.match(deleteHandler, /database\.transaction\(STORE,"readwrite"\)/);
+  assert.match(deleteHandler, /x\.id===id\|\|\(x\.type==="alert"&&x\.drawKey===drawKey\)/);
+  assert.match(deleteHandler, /tx\.oncomplete=resolve/);
+});
