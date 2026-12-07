@@ -122,3 +122,8 @@ The Chromium suite now also stubs the Google Identity Services token client and 
 ### Offline app-shell evidence
 
 The first Chromium browser scenario now waits for service-worker activation, reloads to acquire a controller, then switches the browser context offline and reloads the app. The cached app shell and purchase workspace remain accessible. Latest successful CI run: \`47915524395\`. This is headless Chromium evidence, not Android device acceptance.
+
+
+### Result-edit UI evidence
+
+The Chromium suite now edits an existing saved result through the UI, waits for the asynchronous edit form to load its existing values, changes the draw name, saves, and verifies the new value persists with the same IndexedDB result ID. Successful CI run: \`47915773138\`.
