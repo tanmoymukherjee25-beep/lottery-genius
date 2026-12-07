@@ -117,3 +117,8 @@ The latest successful Chromium CI run \`47914989168\` exercised local JSON expor
 ### Mocked Google Drive integration evidence
 
 The Chromium suite now also stubs the Google Identity Services token client and intercepts Drive HTTP endpoints. CI verifies Bearer-token use, multipart backup upload payload, filtering unrelated/wrong-MIME files, selecting the latest eligible backup, and restoring/validating records into IndexedDB. Latest successful run: \`47915300227\`. This is not a real Google OAuth or real Drive-account acceptance test.
+
+
+### Offline app-shell evidence
+
+The first Chromium browser scenario now waits for service-worker activation, reloads to acquire a controller, then switches the browser context offline and reloads the app. The cached app shell and purchase workspace remain accessible. Latest successful CI run: \`47915524395\`. This is headless Chromium evidence, not Android device acceptance.
