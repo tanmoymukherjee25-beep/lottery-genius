@@ -388,24 +388,23 @@ function renderResultHistory(all){
 }
 
 function resultOcrDigits(text){
- const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
- const lines=clean.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const findSection=(n)=>{
-  const re=new RegExp("(?:^|\\b)"+n+"\\s*(?:ST|ND|RD|TH)?\\s*(?:PRIZE|PRIZE AMOUNT)","i");
-  return lines.findIndex(x=>re.test(x));
- };
- const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]};
- const keys=["second","third","fourth","fifth"];
- for(let i=0;i<4;i++){
-  if(starts[i]<0)continue;
-  const end=starts.slice(i+1).find(n=>n>starts[i]);
-  const section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");
-  const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");
-  values[keys[i]]=[...new Set((section.match(rx)||[]))];
+  const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
+  const lines=clean.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const findSection=n=>{const re=new RegExp("(?:^|\\b)"+n+"\\s*(?:ST|ND|RD|TH)?\\s*(?:PRIZE|PRIZE AMOUNT)","i");return lines.findIndex(x=>re.test(x))};
+  const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]},keys=["second","third","fourth","fifth"];
+  for(let i=0;i<4;i++){if(starts[i]<0)continue;const end=starts.slice(i+1).find(n=>n>starts[i]),section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");values[keys[i]]=[...new Set(section.match(rx)||[])];}
+  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})\s*([A-EGHJKL])\s*(\d{5})(?!\d)/);
+  const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
+  const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=dateText.match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2})\b/);
+  const drawDate=dateMatch?dateMatch[3]+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
+  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i),timeMatch=timeText.match(/\b(1|6|8)\s*:?00?\s*(AM|PM)\b/i);
+  const drawTime=timeMatch?(timeMatch[1]==="1"?"1pm":timeMatch[1]==="6"?"6pm":"8pm"):"";
+  const drawNoText=labelled(/\b(?:DRAW NO|DRAW NUMBER|DRAW #)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.-]?\s*(\d{1,6})/i);
+  const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
+  const locationText=labelled(/\b(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\b/i);
+  const location=locationText.replace(/.*?(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\s*[:.-]?\s*/i,"").trim().slice(0,120);
+  return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",firstPrizeLocation:location,sectionsFound:starts.filter(n=>n>=0).length};
  }
- const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})\s*([A-EGHJKL])\s*(\d{5})(?!\d)/);
- return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,sectionsFound:starts.filter(n=>n>=0).length};
-}
 async function scanResultPhoto(file){
  const button=$("scan-result-photo"),status=$("result-ocr-status");if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
  button.disabled=true;status.textContent="Preparing official result image…";let worker;
