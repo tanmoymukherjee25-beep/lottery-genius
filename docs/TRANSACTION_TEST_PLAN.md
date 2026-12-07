@@ -50,6 +50,7 @@ Use distinct synthetic tickets so each precedence case can be isolated.
 - [ ] Reload the app and confirm restored data persists.
 - [ ] Attempt to restore malformed JSON and an incompatible schema version; confirm restore is rejected and current records remain unchanged.
 - [ ] Repeat with Google Drive only if OAuth is configured for the test account; verify latest-backup restore does not mutate data on a failed download/validation.
+- [ ] If the Google app-data folder contains unrelated files or older non-JSON files, confirm Restore latest backup selects the newest `lottery-genius-backup-*.json` file only.
 
 ## E. Device acceptance
 
