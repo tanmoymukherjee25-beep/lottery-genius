@@ -160,3 +160,18 @@ test('result OCR accepts common separators in the 1st-prize ticket serial', () =
   const parsed = resultOcrDigits('1ST PRIZE\n91-A-04321');
   assert.deepEqual(parsed.first, {prefix:'91', alphabet:'A', main:'04321'});
 });
+
+
+const selectLatestBackupFile = new Function(`${extractFunction('selectLatestBackupFile')}; return selectLatestBackupFile;`)();
+
+test('Google Drive restore selects only the latest Lottery Genius JSON backup', () => {
+  const files = [
+    {id:'unrelated',name:'other-app-backup.json',mimeType:'application/json',modifiedTime:'2026-12-08T23:59:00Z'},
+    {id:'wrong-type',name:'lottery-genius-backup-old.txt',mimeType:'text/plain',modifiedTime:'2026-12-08T23:58:00Z'},
+    {id:'older',name:'lottery-genius-backup-older.json',mimeType:'application/json',modifiedTime:'2026-12-07T10:00:00Z'},
+    {id:'latest',name:'lottery-genius-backup-latest.json',mimeType:'application/json',modifiedTime:'2026-12-08T10:00:00Z'}
+  ];
+  assert.equal(selectLatestBackupFile(files).id, 'latest');
+  assert.equal(selectLatestBackupFile([{id:'x',name:'other.json'}]), null);
+  assert.equal(selectLatestBackupFile(null), null);
+});
