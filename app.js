@@ -113,8 +113,8 @@ function extractTicketNumbers(text){
  const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ");
  const found=[],seen=new Set();
  const patterns=[
-  /(^|[^A-Z0-9])(\\d{2})\\s*[-.\\/ ]?\\s*([A-EGHJKL])\\s*[-.\\/ ]?\\s*(\\d{5})(?!\\d)/g,
-  /(^|[^A-Z0-9])(\\d{2})\\s+([A-EGHJKL])\\s+(\\d{5})(?!\\d)/g
+  /(^|[^A-Z0-9])(\d{2})\s*[-.\/ ]?\s*([A-EGHJKL])\s*[-.\/ ]?\s*(\d{5})(?!\d)/g,
+  /(^|[^A-Z0-9])(\d{2})\s+([A-EGHJKL])\s+(\d{5})(?!\d)/g
  ];
  for(const re of patterns){for(const m of clean.matchAll(re)){const ticket={prefix:m[2],alphabet:m[3],main:m[4]},key=ticket.prefix+"-"+ticket.alphabet+"-"+ticket.main;if(!seen.has(key)){seen.add(key);found.push(ticket)}}}
  return found;
