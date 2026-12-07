@@ -175,3 +175,48 @@ test('Google Drive restore selects only the latest Lottery Genius JSON backup', 
   assert.equal(selectLatestBackupFile([{id:'x',name:'other.json'}]), null);
   assert.equal(selectLatestBackupFile(null), null);
 });
+
+
+const putAll = new Function('database','STORE', `${extractFunction("putAll")}; return putAll;`);
+function makeFakeDatabase(initialRecords, failOnPut = false) {
+  let records = initialRecords.map(record => ({...record}));
+  const db = {
+    transaction(_storeName, mode) {
+      assert.equal(mode, 'readwrite');
+      const tx = { oncomplete:null, onerror:null, onabort:null, error:null };
+      let pending = records.map(record => ({...record}));
+      let shouldAbort = false;
+      const store = {
+        clear() { pending = []; },
+        put(record) {
+          if (failOnPut && record.failRestore) { shouldAbort = true; tx.error = new Error('Simulated storage failure'); return; }
+          const index = pending.findIndex(item => item.id === record.id);
+          if (index >= 0) pending[index] = {...record}; else pending.push({...record});
+        }
+      };
+      tx.objectStore = () => store;
+      setTimeout(() => {
+        if (shouldAbort) { if (tx.onabort) tx.onabort(); }
+        else { records = pending; if (tx.oncomplete) tx.oncomplete(); }
+      }, 0);
+      return tx;
+    },
+    read() { return records.map(record => ({...record})); }
+  };
+  return db;
+}
+
+test('putAll atomically replaces the existing record set on transaction completion', async () => {
+  const db = makeFakeDatabase([{id:1,type:'purchase'}]);
+  const restore = putAll(db, 'records');
+  await restore([{id:8,type:'ticket'},{id:9,type:'result'}]);
+  assert.deepEqual(db.read(), [{id:8,type:'ticket'},{id:9,type:'result'}]);
+});
+
+test('putAll rejects an aborted restore and preserves the previous record set', async () => {
+  const before = [{id:1,type:'purchase'}];
+  const db = makeFakeDatabase(before, true);
+  const restore = putAll(db, 'records');
+  await assert.rejects(restore([{id:8,type:'ticket',failRestore:true}]), /Simulated storage failure/);
+  assert.deepEqual(db.read(), before);
+});
