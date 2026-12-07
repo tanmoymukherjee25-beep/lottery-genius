@@ -448,3 +448,52 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   });
   assert.equal(savedResults,0,'OCR must never save a draw result without explicit user submission');
 });
+
+
+test('mobile viewport: camera and gallery selection controls are usable and preserve the selected source', async t => {
+  const browser = await chromium.launch({headless:true});
+  t.after(async()=>browser.close());
+  const context = await browser.newContext({
+    viewport:{width:390,height:844},
+    screen:{width:390,height:844},
+    deviceScaleFactor:2,
+    isMobile:true,
+    hasTouch:true
+  });
+  const page=await context.newPage();
+  await page.goto(origin,{waitUntil:'networkidle'});
+  await page.locator('[data-view="results"]').click();
+  await page.locator('#result-camera-btn').scrollIntoViewIfNeeded();
+  const layout=await page.evaluate(()=>({
+    viewport:document.documentElement.clientWidth,
+    page:document.documentElement.scrollWidth,
+    cameraVisible:!!document.querySelector('#result-camera-btn')?.getClientRects().length,
+    galleryVisible:!!document.querySelector('#result-file-btn')?.getClientRects().length
+  }));
+  assert.equal(layout.page<=layout.viewport,true,'results screen must not overflow horizontally on a 390px mobile viewport');
+  assert.equal(layout.cameraVisible,true);
+  assert.equal(layout.galleryVisible,true);
+  await page.evaluate(()=>{
+    window.__pickerClicks=[];
+    const original=HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click=function(){window.__pickerClicks.push(this.id);};
+    window.__restoreInputClick=()=>HTMLInputElement.prototype.click=original;
+  });
+  await page.locator('#result-camera-btn').click();
+  await page.locator('#result-file-btn').click();
+  assert.deepEqual(await page.evaluate(()=>window.__pickerClicks),['result-camera','result-photo']);
+  await page.evaluate(async()=>{
+    const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1200,1600);
+    ctx.fillStyle='#111';ctx.font='bold 52px Arial';ctx.fillText('DEAR MONDAY',80,120);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const transfer=new DataTransfer();transfer.items.add(new File([blob],'mobile-gallery-test.png',{type:'image/png'}));
+    const input=document.querySelector('#result-photo');input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  assert.match(await page.locator('#result-ocr-status').innerText(),/Selected: mobile-gallery-test.png/);
+  assert.equal(await page.locator('#result-ocr-status').getAttribute('data-selected-input'),'result-photo');
+  await page.locator('#scan-result-photo').click();
+  assert.match(await page.locator('#result-ocr-status').innerText(),/Scanning|OCR|Recogn|Loading|Extract|Review/i);
+  await page.evaluate(()=>window.__restoreInputClick?.());
+});
