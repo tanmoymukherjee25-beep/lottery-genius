@@ -161,3 +161,11 @@ Still NOT completed:
 
 - Added `workflow_dispatch` to the logic-test workflow so a maintainer can start the same checks manually from the GitHub Actions page, in addition to branch pushes and pull requests.
 - A push-triggered run lookup for the workflow update commit still returned no run. This suggests the repository Actions execution/trigger state needs confirmation in GitHub; it is not evidence that the test suite passed or failed.
+
+
+## Prize outcome consistency follow-up
+
+- Centralized ticket outcome resolution in `getTicketOutcome`, shared by the result-match view and dashboard financial totals.
+- The shared resolver applies the highest matching prize first, then checks the explicit consolation number, with the first-prize main number as a legacy fallback.
+- Added focused regression cases for explicit consolation, non-matching consolation, legacy fallback, and first-prize precedence.
+- These tests are committed but remain unverified by an actual GitHub Actions run; browser-level transaction and Android acceptance checks remain outstanding.
