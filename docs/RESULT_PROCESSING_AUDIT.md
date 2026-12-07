@@ -331,3 +331,20 @@ GitHub Actions run **47914549048** completed successfully for commit \`764776b8b
 The browser test runs the actual application UI in headless Chromium with a fresh browser context and disposable synthetic data. It verified purchase creation, dashboard totals, purchase editing (replacing rather than duplicating its ticket records), complete manual result entry, first-prize match display, history rendering, purchase deletion without deleting the result, and result deletion.
 
 The smoke test does not yet verify result editing through the UI, backup import/export, Google Drive OAuth/round-trip, OCR, Android camera/gallery, offline mode or service-worker update behavior. These remain release-gate items. No production deployment has been made.
+
+
+## Local backup round-trip added to Chromium test — 8 December 2026
+
+Expanded the Chromium browser test to exercise the actual Backup & restore UI:
+- Export a backup through the UI and inspect the downloaded JSON envelope.
+- Verify the export includes purchase, ticket and result records.
+- Delete a dummy purchase and confirm the result remains.
+- Restore the exported backup through the file picker and verify ticket records return.
+- Attempt a malformed backup containing a duplicate record ID and verify it is rejected while current data remains intact.
+
+GitHub Actions run **47914989168** completed successfully:
+- 33/33 focused logic and IndexedDB transaction tests passed.
+- Chromium end-to-end browser test passed, including local backup export, restore and malformed-backup rejection.
+- \`node --check app.js\` passed.
+
+This still does not test Google Drive OAuth/network behavior, OCR recognition quality, Android camera/gallery capture, or offline/service-worker update behavior.
