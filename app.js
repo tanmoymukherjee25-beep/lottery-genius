@@ -337,7 +337,38 @@ async function historyView(){
  host.querySelectorAll("[data-delete-purchase]").forEach(btn=>btn.addEventListener("click",async()=>{const id=Number(btn.dataset.deletePurchase);if(!confirm("Delete this purchase and all its individual ticket records? This cannot be undone."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>deletePurchaseRecords(store,id,req.result);req.onerror=()=>{try{tx.abort()}catch{}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});await updateStats();await historyView();notify("Purchase and linked tickets deleted.")}catch(e){notify(e.message||"Could not delete purchase.")}}));
 }
 
-function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");return [...new Set(parts)]}
+function assessResultCompleteness(fields){
+ const specs=[
+  ["1st prize serial",String(fields.firstPrefix||"")+"|"+String(fields.firstAlphabet||"")+"|"+String(fields.firstMain||""),1],
+  ["Consolation",String(fields.consolation||""),1],
+  ["2nd prize",String(fields.second||""),10],
+  ["3rd prize",String(fields.third||""),10],
+  ["4th prize",String(fields.fourth||""),10],
+  ["5th prize",String(fields.fifth||""),100]
+ ];
+ const sections=specs.map(([label,raw,expected],index)=>{
+  const tokens=index===0?(raw.split("|").some(Boolean)?[raw]:[]):raw.trim()?raw.trim().split(/[,;\s]+/).filter(Boolean):[];
+  const length=index===1||index===2?5:4;
+  const invalid=index===0?(tokens.length&&!/^\d{2}\|[A-EGHJKL]\|\d{5}$/.test(tokens[0])?tokens.length:0):tokens.filter(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)).length;
+  const seen=new Set(),duplicates=[];
+  if(index>=2)tokens.forEach(x=>{if(seen.has(x))duplicates.push(x);else seen.add(x)});
+  const issues=[];
+  if(tokens.length!==expected)issues.push(tokens.length+" of "+expected);
+  if(invalid)issues.push(invalid+" malformed");
+  if(duplicates.length)issues.push("duplicate: "+[...new Set(duplicates)].join(", "));
+  return {label,count:tokens.length,expected,issues,complete:tokens.length===expected&&!invalid&&!duplicates.length};
+ });
+ const date=String(fields.drawDate||""),match=date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ let validDate=false;
+ if(match){const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),check=new Date(Date.UTC(y,m-1,d));validDate=check.getUTCFullYear()===y&&check.getUTCMonth()===m-1&&check.getUTCDate()===d}
+ const metadataIssues=[];
+ if(!validDate)metadataIssues.push("Draw date is missing or invalid");
+ if((fields.lottery==="dear"&&!["1pm","8pm"].includes(fields.drawTime))||(fields.lottery==="sikkim"&&fields.drawTime!=="6pm"))metadataIssues.push("Draw time does not match the selected lottery schedule");
+ if(!ALPHABETS.includes(String(fields.firstAlphabet||"")))metadataIssues.push("1st-prize alphabet is invalid");
+ const issues=[...sections.filter(x=>!x.complete).map(x=>x.label+": "+x.issues.join(", ")),...metadataIssues];
+ return {complete:issues.length===0,sections,issues};
+}
+function parseNumbers(value,length){const parts=String(value||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");if(new Set(parts).size!==parts.length)throw Error("Duplicate winning numbers are not allowed. Remove repeated entries and verify the list.");return parts}
 function resultView(editId=null){
  getAll().then(all=>{
   const editing=editId?all.find(r=>r.type==="result"&&r.id===Number(editId)):null,d=editing||{};
@@ -394,11 +425,11 @@ function resultView(editId=null){
   $("result-file-btn").addEventListener("click",()=>$("result-photo").click());
   ["result-camera","result-photo"].forEach(id=>$(id).addEventListener("change",e=>selectResultImage(e.target)));
   $("scan-result-photo").addEventListener("click",()=>{const chosenId=$("result-ocr-status").dataset.selectedInput||"result-photo",file=$(chosenId).files?.[0];if(file)scanResultPhoto(file);else $("result-ocr-status").textContent="Take a photo or choose an image from Photos / Files first.";});
+  const resultFields=()=>({lottery:$("result-lottery").value,drawDate:$("result-date").value,drawTime:$("result-time").value,firstPrefix:$("first-prefix").value.trim(),firstAlphabet:$("first-alpha").value,firstMain:$("first-main").value.trim(),consolation:$("consolation-number").value.trim(),second:$("second-numbers").value,third:$("third-numbers").value,fourth:$("fourth-numbers").value,fifth:$("fifth-numbers").value});
   const updateResultCounts=()=>{
-   const specs=[["first-prefix","first-main",1],["consolation-number",null,1],["second-numbers",null,10],["third-numbers",null,10],["fourth-numbers",null,10],["fifth-numbers",null,100]];
-   const labels=["1st prize serial","Consolation","2nd prize","3rd prize","4th prize","5th prize"];
-   const counts=specs.map(([a,b])=>{if(b)return $(a).value.trim()&&$(b).value.trim()?1:0;const raw=$(a).value.trim();return raw?raw.split(/[,\s]+/).filter(Boolean).length:0;});
-   $("result-count-summary").innerHTML=labels.map((label,i)=>"<div>"+label+": <b>"+counts[i]+" / "+specs[i][2]+"</b></div>").join("");
+   const assessment=assessResultCompleteness(resultFields());
+   $("result-count-summary").innerHTML=assessment.sections.map(section=>"<div>"+section.label+": <b>"+section.count+" / "+section.expected+"</b>"+(section.issues.length?" · "+esc(section.issues.join("; ")):" · Ready")+"</div>").join("")+(assessment.issues.length?'<p class="form-note">Review required: '+esc(assessment.issues.join(" · "))+'</p>':'<p class="form-note">All required sections are complete. Verify every digit against the official image before saving.</p>');
+   $("result-validation").dataset.complete=String(assessment.complete);
   };
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).addEventListener("input",updateResultCounts));
   updateResultCounts();
@@ -506,7 +537,10 @@ async function scanResultPhoto(file){
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
   const counts=[prizes.second.length,prizes.third.length,prizes.fourth.length,fifthNumbers.length];
   const extracted=(header.first?1:0)+counts.reduce((a,b)=>a+b,0);
-  status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(header.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
+  const assessment=assessResultCompleteness({lottery:$("result-lottery").value,drawDate:$("result-date").value,drawTime:$("result-time").value,firstPrefix:$("first-prefix").value,firstAlphabet:$("first-alpha").value,firstMain:$("first-main").value,consolation:$("consolation-number").value,second:$("second-numbers").value,third:$("third-numbers").value,fourth:$("fourth-numbers").value,fifth:$("fifth-numbers").value});
+  $("result-count-summary").innerHTML=assessment.sections.map(section=>"<div>"+section.label+": <b>"+section.count+" / "+section.expected+"</b>"+(section.issues.length?" · "+esc(section.issues.join("; ")):" · Ready")+"</div>").join("")+(assessment.issues.length?'<p class="form-note">Review required: '+esc(assessment.issues.join(" · "))+'</p>':'<p class="form-note">All required sections are complete. Verify every digit against the official image before saving.</p>');
+  $("result-validation").dataset.complete=String(assessment.complete);
+  status.textContent="OCR extracted "+extracted+" prize value(s). "+(assessment.complete?"All required sections have the expected counts.":"Review required: "+assessment.issues.join(" · ")+".")+" Verify every digit against the image; OCR is not guaranteed accurate. Nothing has been saved.";
   $("result-ocr-status").dataset.fileName=file.name;
   $("result-ocr-status").dataset.rawText=raw;
   $("result-ocr-status").dataset.entryMethod="ocr";
@@ -532,6 +566,8 @@ async function saveResult(e,existingId){
  try{
   const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
   const drawTime=time,drawName=$("result-draw-name").value.trim(),drawNumber=$("result-draw-number").value.trim(),consolationNumber=$("consolation-number").value.trim();
+  const assessment=assessResultCompleteness({lottery,drawDate:date,drawTime,firstPrefix:prefix,firstAlphabet:alphabet,firstMain:main,consolation:consolationNumber,second:$("second-numbers").value,third:$("third-numbers").value,fourth:$("fourth-numbers").value,fifth:$("fifth-numbers").value});
+  if(!assessment.complete)throw Error("Result cannot be saved yet. "+assessment.issues.join("; ")+". Complete and verify every required field.");
   if((lottery==="dear"&&!["1pm","8pm"].includes(drawTime))||(lottery==="sikkim"&&drawTime!=="6pm"))throw Error("Invalid draw time: Dear Lottery results must be 1 PM or 8 PM, and Sikkim results must be 6 PM.");
   const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4);
   if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
