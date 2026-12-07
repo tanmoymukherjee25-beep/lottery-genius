@@ -227,3 +227,7 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 ## OCR draw-time interpretation
 - Tightened OCR time parsing to accept only the official PM draw times (1 PM, 6 PM, 8 PM). Previously the parser also accepted AM text and then mapped it to the corresponding PM draw, which could silently misidentify a result image.
 - Added regression coverage for all three supported PM times and AM lookalikes. The test has been added but has not yet been executed successfully in CI.
+
+## OCR first-prize serial separator tolerance
+- The first-prize OCR matcher now accepts spaces or hyphens between the two-digit prefix, alphabet and five-digit main number (for example `91 A 04321` and `91-A-04321`). Leading zeroes remain preserved.
+- Added a synthetic regression check for the hyphen-separated form. This new check is committed but still awaits a run on the latest branch head.
