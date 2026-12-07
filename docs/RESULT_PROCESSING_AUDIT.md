@@ -496,3 +496,27 @@ Safety checks reject missing/out-of-bounds/near-duplicate corners, crossed or no
 Browser regression tests use a synthetic trapezoidal poster to verify the rectified output dimensions and retained image content, and verify rejection of incomplete and crossed corner selections. Latest GitHub Actions run **47925585545** passed: 46/46 logic and IndexedDB tests, 5/5 Chromium browser tests, and app JavaScript syntax validation.
 
 Limitations: corner selection is deliberately manual rather than automatic; it avoids risky false-positive edge detection on colourful lottery posters. The synthetic browser test validates homography and safety behavior, not OCR accuracy on the original three uploaded poster photographs or on Android camera hardware. User acceptance on actual angled photos remains required. No production deployment was made; main remains untouched.
+
+
+## Supplied real-poster OCR spot check — 8 December 2026
+
+Three original user-supplied AVIF result posters were retrieved from this conversation and checked locally with **Tesseract OCR 5.5.0**. This is a real-image OCR spot check, not an Android-device run and not a direct execution of the app's bundled Tesseract.js version.
+
+| Poster | Source image | First-prize serial read | Date visible/read | Prize table observations |
+|---|---:|---|---|---|
+| Dear Nagaland 1 PM — Rise Monday | 1101 × 1536 | 99A 25246 | 07/12/26 | Full-page OCR identified all 10 second-, 10 third-, 10 fourth- and 100 fifth-prize entries. Enlarged fifth-prize crop read the 100 four-digit values cleanly in the checked output. |
+| Dear Nagaland 8 PM — Clover Monday | 1126 × 1536 | 79B 76692 | 07/12/26 | Full-page OCR identified all 10 second-, 10 third-, 10 fourth- and 100 fifth-prize entries. Enlarged fifth-prize crop misread one value: printed **7922** was read as **1922**. |
+| Sikkim 6 PM — Legend Monday | 1136 × 1536 | 97B 99983 | 07/12/26 | Full-page OCR identified all 10 second-, 10 third-, 10 fourth- and 100 fifth-prize entries. Full-page OCR initially confused three leading digits in the fifth-prize first column (printed 1145, 1194, 1197); the enlarged fifth-prize crop read those as 1145, 1194, 1197. |
+
+### Acceptance interpretation
+
+- First-prize serial recognition succeeded on these three sample images.
+- The full-page/crop OCR found the expected prize-list sizes (10 / 10 / 10 / 100) on all three posters. Counts alone do not prove every digit is correct.
+- At least one concrete digit substitution remained in the enlarged fifth-prize crop for Dear 8 PM (7922 → 1922). This is sufficient evidence that OCR output must remain a **draft for human verification**, not an authoritative result.
+- Different crop sizes changed recognition: the Sikkim full-page OCR confused three leading digits that the enlarged crop recovered. This supports the app's separate enlarged prize crops, but does not establish a universal accuracy rate.
+- The supplied posters were upright and already legible. They do not validate the newly added perspective correction against a genuinely angled photograph.
+- No app data was saved or imported from these images. No test data was added to the user's live app.
+
+### Remaining acceptance gaps
+
+This run does **not** verify the app's exact browser/Tesseract.js pipeline, camera permission handling, Android gallery picker, Android memory/performance, manual perspective selection on-device, or end-to-end result save. Those require running the development build in an Android browser/device. The three AVIF originals are retained as conversation attachments, not copied into the repository. Main remains untouched and no production deployment was made.
