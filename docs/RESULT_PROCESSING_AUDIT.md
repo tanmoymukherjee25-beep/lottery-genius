@@ -250,3 +250,18 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 ## Restore transaction regression coverage
 - Added tests that execute the actual `putAll()` helper against a lightweight fake IndexedDB transaction surface: one verifies successful record-set replacement; another simulates transaction abort and verifies the previous record set remains intact.
 - These tests exercise the helper's completion/abort promise behaviour and atomic-replacement expectation, but the fake database is not a real browser IndexedDB implementation. Browser quota, structured-clone, and device-specific transaction behaviour still require Android/browser acceptance testing.
+
+
+## Purchase and result lifecycle integrity review — 8 December 2026
+
+A focused review of the purchase and result persistence handlers identified and corrected two data-integrity risks:
+
+- Purchase saving now checks that the number of visible ticket-entry rows exactly equals the selected quantity before opening the write transaction. This prevents a malformed or stale form state from saving a purchase amount for fewer ticket records.
+- Result edits now update the existing result record with put() and preserve its stable IndexedDB ID instead of deleting it and inserting a new record. The original createdAt is retained and updatedAt records the latest edit.
+- Winning-alert eligibility now evaluates the result's latest updatedAt timestamp first. A corrected result can therefore be reconciled based on when it was last verified, while historical draw-date and ticket-purchase-time safeguards remain in force.
+- Purchase creation continues to add the purchase and all ticket rows in one IndexedDB readwrite transaction. Purchase edits/deletes remove linked ticket records and alerts that reference replaced/deleted ticket IDs in the same transaction.
+- Result edits that change draw identity remove alerts for the old draw in the result write transaction; result deletion removes the selected result and only its matching draw alerts in one transaction.
+
+Source-backed regression checks have been added for exact purchase row counts, the shared purchase/ticket transaction, stable result IDs, timestamp precedence, and result-delete alert cleanup.
+
+**Verification limitation:** these are source changes and source-backed regression assertions. They do not constitute a real-browser IndexedDB test. Browser transaction abort behavior, device storage behavior, and full Android acceptance remain outstanding. No production deployment has been made; main remains untouched.
