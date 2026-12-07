@@ -485,3 +485,14 @@ Orientation selection now runs four cardinal rotations, then tests a conservativ
 Browser image-level regression coverage creates synthetic canvas images and verifies rotated-canvas geometry and low-light/low-detail warnings. GitHub Actions run **47924651581** passed: 46/46 logic and IndexedDB tests, 4/4 Chromium browser tests, and app JavaScript syntax validation.
 
 Limitations: fine deskew corrects small in-plane rotation, not keystone/perspective distortion. Automatic four-corner detection and projective warping have deliberately not been added: no reliable corner detector is currently bundled, and speculative warping can distort or drop lottery digits. Synthetic image tests validate preprocessing geometry/quality checks, not actual Tesseract recognition against the three original poster image files. Real-photo Android acceptance and OCR digit-by-digit accuracy remain outstanding. No production deployment was made; main remains untouched.
+
+
+## Manual four-corner perspective correction — 8 December 2026
+
+Added an optional **Correct poster perspective** workflow to the result-photo upload panel. Users can tap the four outer poster corners in TL → TR → BR → BL order on an on-screen preview, undo/reset points, and either cancel or apply correction. The selected quadrilateral is rectified with a projective homography and bilinear pixel sampling into a rectangular canvas; the corrected JPEG is then passed through the existing image-quality, orientation, deskew, and OCR pipeline. Normal OCR without perspective correction remains available.
+
+Safety checks reject missing/out-of-bounds/near-duplicate corners, crossed or non-convex point orders, very small selections, and output sizes above configured dimension/pixel limits. Correction errors leave the original selected photo available for normal scanning or manual entry. No result is automatically saved; the existing completeness and explicit-save checks still apply.
+
+Browser regression tests use a synthetic trapezoidal poster to verify the rectified output dimensions and retained image content, and verify rejection of incomplete and crossed corner selections. Latest GitHub Actions run **47925585545** passed: 46/46 logic and IndexedDB tests, 5/5 Chromium browser tests, and app JavaScript syntax validation.
+
+Limitations: corner selection is deliberately manual rather than automatic; it avoids risky false-positive edge detection on colourful lottery posters. The synthetic browser test validates homography and safety behavior, not OCR accuracy on the original three uploaded poster photographs or on Android camera hardware. User acceptance on actual angled photos remains required. No production deployment was made; main remains untouched.
