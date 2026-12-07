@@ -181,3 +181,8 @@ Three user-supplied upright AVIF posters (Dear 1 PM, Dear 8 PM, Sikkim 6 PM) wer
 ### OCR browser integration (CI pending)
 
 Added a mocked Tesseract-worker Chromium test for the real result-photo scan orchestration. It supplies a complete header and 2nd–4th prize sections but only 99 fifth-prize values, then asserts the form is populated as an editable draft, completeness reports 99/100, and no result is auto-saved. This is a deterministic integration test, not OCR accuracy validation. Tesseract.js CDN URL is pinned to 5.1.1. Commit 815aa5870acfebfe5cf6c6991d944a960b489278; no matching Actions run was available at documentation time, so execution is pending. Android device acceptance remains outstanding.
+
+
+### OCR review-only integration and mobile input assertions — CI pending
+
+The mocked Chromium test now generates a valid 1200×1600 synthetic PNG, verifies the scan form shows 99/100 fifth-prize values as review-required, and confirms IndexedDB contains no saved result after OCR. It also checks camera input `accept=image/*` with `capture=environment` and gallery input `accept=image/*` without a capture hint. Latest commit a8c7850bdf2cef422e1ca319548a39acf2a1e066 has no returned GitHub Actions run or combined status, so these additions remain CI-pending. This does not test Android permissions/device launch or real Tesseract recognition.
