@@ -115,3 +115,26 @@ Focused runtime checks:
 - app.js and sw.js syntax checks pass.
 
 These checks are targeted code-level tests, not a full real-browser transaction test. The next remaining validation is a full save/edit/delete and IndexedDB backup/restore round trip with a browser-like test environment, followed by Android testing.
+
+
+## Transaction workflow review — follow-up fixes
+
+A further source review found three consistency defects and addressed them on the development branch:
+
+1. **Consolation history calculation:** History & insights now uses the explicit consolation number and falls back to the first-prize main number only for legacy result records where the consolation field is absent. The dashboard calculation already used this rule.
+2. **Stale winning alerts after edits:** Alert reconciliation now runs for every saved/edited result. For results that are historical, saved before draw time, or otherwise ineligible for new alerts, the desired alert set is empty and stale alerts for that draw are removed. Eligible current-day alerts are still restricted to tickets purchased before draw time and 1st/2nd prize matches.
+3. **Result deletion cleanup:** Deleting a saved draw result now removes alerts associated with that exact draw in the same IndexedDB transaction. Purchases, ticket records, and alerts for other draws are retained.
+
+Validation completed in this pass:
+- JavaScript parse/syntax check for the updated `app.js`: PASS.
+- Source-level review confirms the result-delete cleanup and alert reconciliation paths are present.
+- Added `docs/TRANSACTION_TEST_PLAN.md` with create/read/update/delete, prize precedence, consolation, alert timing, backup/restore, and Android acceptance checks.
+
+Still NOT completed:
+- Full browser IndexedDB create/edit/delete transaction run.
+- Real local JSON backup/restore round trip.
+- Google Drive backup/restore against an authorised test account.
+- Android camera/gallery picker and OCR flow.
+- Full synthetic ledger comparison of dashboard and history totals.
+
+**Release status remains: NOT READY.** Syntax validation and source review do not replace end-to-end browser/device tests.
