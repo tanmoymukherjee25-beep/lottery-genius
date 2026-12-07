@@ -494,6 +494,15 @@ function completeResultFields(overrides={}) {
   };
 }
 
+test('blank first-prize fields are reported as missing, not as a malformed serial', () => {
+  const result=assessResultCompleteness(completeResultFields({firstPrefix:'',firstMain:''}));
+  const first=result.sections[0];
+  assert.equal(first.count,0);
+  assert.equal(first.expected,1);
+  assert.deepEqual(first.issues,['0 of 1']);
+  assert.equal(first.complete,false);
+});
+
 test('result completeness accepts exact required sections and leading zeroes', () => {
   const result=assessResultCompleteness(completeResultFields());
   assert.equal(result.complete,true);
