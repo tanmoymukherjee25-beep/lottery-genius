@@ -332,7 +332,7 @@ test('browser image-level OCR preprocessing: rotation, deskew geometry and image
   t.after(async () => browser.close());
   const page = await browser.newPage();
   await page.route('https://accounts.google.com/**', route => route.abort());
-  await page.goto(origin, { waitUntil:'networkidle' });
+  await page.goto(origin+'/?testMode=1', { waitUntil:'networkidle' });
   const result = await page.evaluate(() => {
     const source = document.createElement('canvas');
     source.width = 1200; source.height = 1600;
@@ -342,13 +342,13 @@ test('browser image-level OCR preprocessing: rotation, deskew geometry and image
     ctx.fillText('97B 99983', 250, 260);
     ctx.fillText('DRAW NO 62', 250, 360);
     ctx.fillText('07/12/26 6 PM', 250, 460);
-    const rotated = rotateResultCanvas(source, 4);
-    const quality = analyzeResultImageQuality(source);
+    const rotated = window.__lotteryImageTest.rotateResultCanvas(source, 4);
+    const quality = window.__lotteryImageTest.analyzeResultImageQuality(source);
     const dark = document.createElement('canvas');
     dark.width = 320; dark.height = 480;
     const darkCtx = dark.getContext('2d');
     darkCtx.fillStyle = '#050505'; darkCtx.fillRect(0,0,320,480);
-    const darkQuality = analyzeResultImageQuality(dark);
+    const darkQuality = window.__lotteryImageTest.analyzeResultImageQuality(dark);
     return {
       source: [source.width,source.height],
       rotated: [rotated.width,rotated.height],
