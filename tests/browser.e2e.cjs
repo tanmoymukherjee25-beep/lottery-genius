@@ -106,8 +106,8 @@ test('browser end-to-end: purchase/result creation, editing, matching and target
   await page.locator('[data-edit-result]').waitFor();
   const originalResultId = await page.locator('[data-edit-result]').getAttribute('data-edit-result');
   await page.locator('[data-edit-result]').click();
-  await page.locator('#result-draw-number').fill('77');
-  assert.equal(await page.locator('#result-draw-number').inputValue(),'77');
+  await page.locator('#result-draw-name').fill('Edited Test Draw');
+  assert.equal(await page.locator('#result-draw-name').inputValue(),'Edited Test Draw');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#result-form button[type="submit"]').click();
   await page.locator('.match-summary').waitFor();
@@ -119,7 +119,7 @@ test('browser end-to-end: purchase/result creation, editing, matching and target
   });
   assert.equal(editedResult.length,1);
   assert.equal(String(editedResult[0].id),originalResultId);
-  assert.equal(editedResult[0].drawNumber,'77');
+  assert.equal(editedResult[0].drawName,'Edited Test Draw');
 
   // Result and ticket records remain visible in the real browser's IndexedDB-backed history.
   await page.locator('[data-view="history"]').click();
