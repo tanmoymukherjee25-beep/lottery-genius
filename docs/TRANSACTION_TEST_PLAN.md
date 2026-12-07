@@ -127,3 +127,8 @@ The first Chromium browser scenario now waits for service-worker activation, rel
 ### Result-edit UI evidence
 
 The Chromium suite now edits an existing saved result through the UI, waits for the asynchronous edit form to load its existing values, changes the draw name, saves, and verifies the new value persists with the same IndexedDB result ID. Successful CI run: \`47915773138\`.
+
+
+### OCR parser regression coverage
+
+The logic suite covers a standalone fifth-prize crop with no visible heading (100 four-digit values), exclusion of the printed ₹10,000 payout from 2nd-prize winning numbers, leading-zero preservation, OCR O-to-zero normalization, and duplicate token removal. Successful CI run \`47916593377\`: 36/36 logic/IndexedDB tests and 2/2 Chromium scenarios. These are synthetic OCR-text tests, not real-photo recognition accuracy tests.
