@@ -5,9 +5,25 @@ on:
   push:
     branches:
       - release/2.6.0-result-processing
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - sw.js
+      - manifest.webmanifest
+      - tests/**
+      - .github/workflows/logic-tests.yml
   pull_request:
     branches:
       - release/2.6.0-result-processing
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - sw.js
+      - manifest.webmanifest
+      - tests/**
+      - .github/workflows/logic-tests.yml
 
 concurrency:
   group: lottery-genius-logic-tests-${{ github.ref }}
