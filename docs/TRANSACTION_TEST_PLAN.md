@@ -176,3 +176,8 @@ Run **47925585545** passed: 46/46 logic/IndexedDB tests, 5/5 Chromium browser te
 ### Real poster OCR spot check (non-CI, 8 December 2026)
 
 Three user-supplied upright AVIF posters (Dear 1 PM, Dear 8 PM, Sikkim 6 PM) were checked with local Tesseract 5.5.0, not the app's Tesseract.js runtime. All three first-prize serials were read correctly; OCR identified the expected 10/10/10/100 prize-list sizes. One fifth-prize digit error remained (Dear 8 PM printed 7922 read as 1922). On Sikkim, full-page OCR initially confused three first-column values (1145/1194/1197), while the enlarged fifth-prize crop read them correctly. Treat OCR as draft-only and require visual verification of every digit. This is not Android/device acceptance or end-to-end app validation; no records were saved. Detailed findings are in RESULT_PROCESSING_AUDIT.md.
+
+
+### OCR browser integration (CI pending)
+
+Added a mocked Tesseract-worker Chromium test for the real result-photo scan orchestration. It supplies a complete header and 2nd–4th prize sections but only 99 fifth-prize values, then asserts the form is populated as an editable draft, completeness reports 99/100, and no result is auto-saved. This is a deterministic integration test, not OCR accuracy validation. Tesseract.js CDN URL is pinned to 5.1.1. Commit 815aa5870acfebfe5cf6c6991d944a960b489278; no matching Actions run was available at documentation time, so execution is pending. Android device acceptance remains outstanding.
