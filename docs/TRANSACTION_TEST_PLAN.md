@@ -70,3 +70,8 @@ Do not label 2.6.0 release-ready until every applicable checkbox above is comple
 - [ ] A backup containing an unsupported record type is rejected before current data is touched.
 - [ ] A backup containing a missing, zero, negative, fractional or unsafe-integer ID is rejected before current data is touched.
 - [ ] A valid backup containing all supported record types restores successfully and preserves IDs.
+
+
+## Automated checks
+
+The branch includes focused Node.js regression tests for prize matching and backup-envelope validation. GitHub Actions is configured to run these checks on branch pushes and pull requests. A successful CI run does not replace the browser/IndexedDB and Android acceptance checks above.
