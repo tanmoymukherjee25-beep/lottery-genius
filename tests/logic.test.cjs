@@ -76,10 +76,12 @@ test('backup accepts valid records and rejects malformed or unsafe record IDs', 
 
 
 test('purchase edit and delete paths clean alerts linked to replaced ticket IDs', () => {
-  assert.match(source, /oldIds=new Set\\(oldTickets\\.map\\(r=>r\\.id\\)\\)/);
-  assert.match(source, /r\.type==="alert"&&oldTicketIds\.has\(r\.ticketId\)/);
-  assert.match(source, /ticketIds=new Set\(linkedTickets\.map\(r=>r\.id\)\)/);
-  assert.match(source, /r\.type==="alert"&&ticketIds\.has\(r\.ticketId\)/);
+  const helper = extractFunction('writePurchaseRecords');
+  const deletion = extractFunction('deletePurchaseRecords');
+  assert.match(helper, /oldIds=new Set\(oldTickets\.map\(r=>r\.id\)\)/);
+  assert.match(helper, /r\.type==="alert"&&oldIds\.has\(r\.ticketId\)/);
+  assert.match(deletion, /ticketIds=new Set\(linked\.map\(r=>r\.id\)\)/);
+  assert.match(deletion, /r\.type==="alert"&&ticketIds\.has\(r\.ticketId\)/);
 });
 
 test('history uses the shared prize and consolation outcome resolver', () => {
