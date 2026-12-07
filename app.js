@@ -331,7 +331,7 @@ function resultView(editId=null){
    <div class="form-grid">
     <label>Lottery type<select id="result-lottery"><option value="dear">Dear Lottery (Nagaland)</option><option value="sikkim">Sikkim Lottery</option></select></label>
     <label>Draw date<input id="result-date" type="date" value="${esc(d.drawDate||localDate())}" required></label>
-    <label id="result-time-wrap">Draw time<select id="result-time"><option value="1pm">1:00 PM</option><option value="8pm">8:00 PM</option></select></label>
+    <label id="result-time-wrap">Draw time<select id="result-time"><option value="1pm">1:00 PM</option><option value="6pm">6:00 PM</option><option value="8pm">8:00 PM</option></select></label>
     <label>Official draw number<input id="result-draw-number" inputmode="numeric" maxlength="12" placeholder="e.g. 57" value="${esc(d.drawNumber||"")}"></label>
     <label class="wide-field">Draw name<input id="result-draw-name" maxlength="80" placeholder="e.g. Horizon Friday" value="${esc(d.drawName||"")}"></label>
    </div>
@@ -359,7 +359,7 @@ function resultView(editId=null){
    ${editing?'<button class="secondary result-cancel" id="cancel-result-edit" type="button">Cancel editing</button>':""}
   </form><div class="result-history" id="result-history"></div>`;
   $("result-lottery").value=d.lottery||"dear";$("first-alpha").value=d.firstPrize?.alphabet||"A";$("result-time").value=d.drawTime||"1pm";
-  const refresh=()=>{$("result-time-wrap").hidden=$("result-lottery").value==="sikkim";const suggested=drawLabel($("result-lottery").value,$("result-lottery").value==="sikkim"?"6pm":$("result-time").value,$("result-date").value);$("result-draw-preview").textContent=suggested;if(!$("result-draw-name").value.trim())$("result-draw-name").value=suggested.split(" · ")[0].replace(/^(Dear |Sikkim Lottery · )/,"")};
+  const refresh=()=>{const isSikkim=$("result-lottery").value==="sikkim";$("result-time-wrap").hidden=isSikkim;if(isSikkim)$("result-time").value="6pm";else if(!["1pm","8pm"].includes($("result-time").value))$("result-time").value="1pm";const suggested=drawLabel($("result-lottery").value,isSikkim?"6pm":$("result-time").value,$("result-date").value);$("result-draw-preview").textContent=suggested;if(!$("result-draw-name").value.trim())$("result-draw-name").value=suggested.split(" · ")[0].replace(/^(Dear |Sikkim Lottery · )/,"")};
   ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",refresh));refresh();
   const selectResultImage=input=>{const file=input.files?.[0];if(file){$("result-ocr-status").textContent="Selected: "+file.name+". Tap Scan selected photo (OCR) to extract values."; $("result-ocr-status").dataset.selectedInput=input.id;}};
   $("result-camera-btn").addEventListener("click",()=>$("result-camera").click());
