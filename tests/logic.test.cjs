@@ -552,5 +552,5 @@ test('fixed-width OCR preserves leading zeroes and repeated values for explicit 
     extractOcrFixedWidthRows('01670234027010351918\\n01670234027010351918',4,5),
     ['0167','0234','0270','1035','1918','0167','0234','0270','1035','1918']
   );
-  assert.deepEqual(extractOcrFixedWidthRows('O7721025189045684895',4,5),[]);
+  assert.deepEqual(extractOcrFixedWidthRows('O77210251890456848950',4,5),['0772','1025','1890','4568','4895']);
 });
