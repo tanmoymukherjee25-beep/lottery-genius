@@ -584,9 +584,9 @@ const resultHeaderQuality = new Function(`${extractFunction('resultHeaderQuality
 
 test('result OCR recognises serial, draw date, draw number and time across supplied poster headers', () => {
   const posters = [
-    {text:'SIKKIM STATE LOTTERIES\\nDRAW NO. 62\\n07/12/26\\n6 PM\\n97B 99983',first:{prefix:'97',alphabet:'B',main:'99983'},number:'62',date:'2026-12-07',time:'6pm'},
-    {text:'NAGALAND STATE LOTTERIES\\nDRAW NO. 58\\n07/12/26\\n1 PM\\n99A 25246',first:{prefix:'99',alphabet:'A',main:'25246'},number:'58',date:'2026-12-07',time:'1pm'},
-    {text:'NAGALAND STATE LOTTERIES\\nDRAW NO. 58\\n07/12/26\\n8 PM\\n79B 76692',first:{prefix:'79',alphabet:'B',main:'76692'},number:'58',date:'2026-12-07',time:'8pm'}
+    {text:'SIKKIM STATE LOTTERIES\nDRAW NO. 62\n07/12/26\n6 PM\n97B 99983',first:{prefix:'97',alphabet:'B',main:'99983'},number:'62',date:'2026-12-07',time:'6pm'},
+    {text:'NAGALAND STATE LOTTERIES\nDRAW NO. 58\n07/12/26\n1 PM\n99A 25246',first:{prefix:'99',alphabet:'A',main:'25246'},number:'58',date:'2026-12-07',time:'1pm'},
+    {text:'NAGALAND STATE LOTTERIES\nDRAW NO. 58\n07/12/26\n8 PM\n79B 76692',first:{prefix:'79',alphabet:'B',main:'76692'},number:'58',date:'2026-12-07',time:'8pm'}
   ];
   for (const poster of posters) {
     const parsed = resultOcrDigits(poster.text);
@@ -599,7 +599,7 @@ test('result OCR recognises serial, draw date, draw number and time across suppl
 });
 
 test('result OCR orientation scoring favours a readable official header and rejects unrelated text', () => {
-  const readable='DRAW NO 58\\n07/12/26\\n1 PM\\n99A 25246';
-  assert.ok(resultHeaderQuality(readable)>resultHeaderQuality('1 CRORE\\nMRP 7\\nWEEKLY LOTTERY'));
+  const readable='DRAW NO 58\n07/12/26\n1 PM\n99A 25246';
+  assert.ok(resultHeaderQuality(readable)>resultHeaderQuality('1 CRORE\nMRP 7\nWEEKLY LOTTERY'));
   assert.equal(resultHeaderQuality('unrelated text 12345'),0);
 });
