@@ -209,3 +209,12 @@ Correction committed on the development branch:
 - Corrected the synthetic OCR fixture to join lines with actual newline characters; the prior fixture joined with literal backslash-n text and did not faithfully simulate OCR output.
 
 This is a source-level correction only. The GitHub Actions history shows repeated `startup_failure` results for prior runs, which means the runner did not reach the test steps. A new run was queued after the latest test-fixture commit; it must complete successfully before claiming automated validation. Real-browser IndexedDB and Android tests remain outstanding.
+
+
+## Additional regression coverage and workflow runner adjustment
+
+- Added source-backed checks for the exact Dear 1 PM and 8 PM weekly draw-name schedules, allowed ticket quantities, alphabet-group helper functions, and winning-alert eligibility.
+- Alert checks assert that new alerts are limited to the current local draw date, results saved at/after draw time, tickets purchased no later than draw time, and 1st/2nd prize outcomes only.
+- Updated the development-branch workflow to use Ubuntu 22.04, a 10-minute job timeout, and concurrency cancellation to avoid a backlog of redundant push runs.
+- GitHub Actions API continued to show earlier runs ending in `startup_failure` with zero jobs/check-runs created. This points to a runner startup problem before the workflow steps, not a reported assertion failure. The updated workflow has been committed; its execution is still pending.
+- No runtime or CI pass is claimed. These additions improve regression coverage but do not replace IndexedDB/browser/Android tests.
