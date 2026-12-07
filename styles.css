@@ -60,3 +60,5 @@
 .winning-alert button{padding:8px 10px;font-size:10px}
 
 .drive-box{margin-top:18px;padding:15px;border:1px solid #477265;border-radius:13px;background:#142e2b}.drive-box h3{margin:0 0 7px;color:var(--mint);font-size:15px}.drive-box p{font-size:11px;color:var(--muted);line-height:1.55}.drive-box .button-row{gap:8px}.drive-box button{min-height:42px}.drive-box #drive-status{margin:12px 0 0;color:var(--mint)}
+
+.ticket-scan-tools{display:grid;gap:8px;margin:12px 0}.ticket-scan-tools button{justify-self:start;min-height:42px}.ticket-scan-tools span{line-height:1.5}.ticket-scan-tools button:disabled{opacity:.55}
