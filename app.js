@@ -401,8 +401,8 @@ function resultOcrDigits(text){
   const drawTime=timeMatch?(timeMatch[1]==="1"?"1pm":timeMatch[1]==="6"?"6pm":"8pm"):"";
   const drawNoText=labelled(/\b(?:DRAW NO|DRAW NUMBER|DRAW #)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.-]?\s*(\d{1,6})/i);
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
-  const locationText=labelled(/\b(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\b/i);
-  const location=locationText.replace(/.*?(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\s*[:.-]?\s*/i,"").trim().slice(0,120);
+  const locationLine=lines.find(x=>/\b(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\b/i.test(x))||"";
+  const location=locationLine.replace(/.*?(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\s*[:.-]?\s*/i,"").trim().slice(0,120);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",firstPrizeLocation:location,sectionsFound:starts.filter(n=>n>=0).length};
  }
 async function scanResultPhoto(file){
