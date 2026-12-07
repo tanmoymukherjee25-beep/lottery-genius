@@ -85,3 +85,8 @@ Do not label 2.6.0 release-ready until every applicable checkbox above is comple
 ## Automated checks
 
 The branch includes focused Node.js regression tests for prize matching and backup-envelope validation. GitHub Actions is configured to run these checks on branch pushes and pull requests. A successful CI run does not replace the browser/IndexedDB and Android acceptance checks above.
+
+
+### Automated IndexedDB transaction coverage
+
+The branch's Node test suite runs the persistence helpers against the in-memory IndexedDB API implementation supplied by fake-indexeddb. It verifies successful commits and forced aborts for purchase creation/edit, result edit, and backup restore, plus targeted delete behavior. These tests do not replace the manual Chrome/Android acceptance steps below.
