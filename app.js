@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 let database;
 const ALPHABETS=["A","B","C","D","E","G","H","J","K","L"];
 const GROUPS={g1:["A","B","C","D","E"],g2:["G","H","J","K","L"],g3:ALPHABETS};
-const QUANTITIES=[5,20,25,30,50,100,200];
+const QUANTITIES=[5,10,20,25,30,50,100,200];
 const DEAR_1=["Rise Monday","Shine Tuesday","Spark Wednesday","Star Thursday","Victory Friday","Vision Saturday","Wish Sunday"];
 const DEAR_8=["Clover Monday","Destiny Tuesday","Dream Wednesday","Lucky Thursday","Horizon Friday","Fortunate Saturday","Lucky Sunday"];
 const money=n=>Number(n).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0});
@@ -110,22 +110,24 @@ function loadTicketOcr(){
  return ticketOcrWorkerPromise;
 }
 function extractTicketNumbers(text){
- const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0").replace(/[IL](?=\d{4})/g,"1");
- const found=[],seen=new Set(),add=(prefix,alphabet,main)=>{
-  const ticket={prefix,alphabet,main},key=prefix+"-"+alphabet+"-"+main;
-  if(!seen.has(key)&&ALPHABETS.includes(alphabet)){seen.add(key);found.push(ticket)}
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\\d)/g,"0").replace(/(?<=\\d)O/g,"0").replace(/[IL](?=\\d{4})/g,"1");
+ const found=[],seen=new Set(),endpoints=[],add=(prefix,alphabet,main)=>{
+  const key=prefix+"-"+alphabet+"-"+main;
+  if(!seen.has(key)&&ALPHABETS.includes(alphabet)){seen.add(key);found.push({prefix,alphabet,main})}
  };
- const re=/(?:^|[^A-Z0-9])(\d{2})\s*[-.\/_ ]?\s*([A-EGHJKL])\s*[-.\/_ ]?\s*(\d{5})(?!\d)/g;
- for(const m of clean.matchAll(re))add(m[1],m[2],m[3]);
- // Some printed series show a start and end ticket rather than five separately
- // printed rows. Expand only a same-prefix, same-main alphabet range.
- const range=/(\d{2})\s*[-. ]?\s*([A-EGHJKL])\s*(\d{5})\s*(?:TO|THRU|UNTIL|[-–—])\s*(\d{2})\s*[-. ]?\s*([A-EGHJKL])\s*(\d{5})/g;
- const order=ALPHABETS;
- for(const m of clean.matchAll(range)){
-  if(m[1]!==m[4]||m[3]!==m[6])continue;
-  const start=order.indexOf(m[2]),end=order.indexOf(m[5]);
-  if(start<0||end<start||end-start>9)continue;
-  for(let i=start;i<=end;i++)add(m[1],order[i],m[3]);
+ // Read visible serial endpoints, then expand the alphabet run.
+ const token=/(?:^|[^A-Z0-9])(\\d{2})\\s*[-.\\/_ ]?\\s*([A-EGHJKL])\\s*[-.\\/_ ]?\\s*(\\d{5})(?!\\d)/g;
+ for(const m of clean.matchAll(token)){endpoints.push({prefix:m[1],alphabet:m[2],main:m[3]});add(m[1],m[2],m[3])}
+ const groups=new Map();
+ endpoints.forEach(t=>{const k=t.prefix+"|"+t.main;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});
+ for(const list of groups.values()){
+  const unique=[...new Map(list.map(t=>[t.alphabet,t])).values()];
+  if(unique.length<2)continue;
+  const positions=unique.map(t=>ALPHABETS.indexOf(t.alphabet)).filter(n=>n>=0).sort((a,b)=>a-b);
+  if(positions.length<2)continue;
+  const first=positions[0],last=positions[positions.length-1];
+  if(last-first>9)continue;
+  for(let i=first;i<=last;i++)add(unique[0].prefix,ALPHABETS[i],unique[0].main);
  }
  return found;
 }
@@ -139,30 +141,42 @@ async function prepareOcrImage(file){
  ctx.putImageData(image,0,0);
  return canvas;
 }
+async function makeOcrOrientations(source){
+ const variants=[source];
+ for(const angle of [90,180,270]){
+  const c=document.createElement("canvas"),swap=angle===90||angle===270;
+  c.width=swap?source.height:source.width;c.height=swap?source.width:source.height;
+  const ctx=c.getContext("2d");ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(source,-source.width/2,-source.height/2);variants.push(c);
+ }
+ return variants;
+}
 async function scanTicketPhoto(file){
  const status=$("ticket-scan-status"),button=$("scan-ticket-photo");
  if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
  button.disabled=true;status.textContent="Preparing ticket image…";
  let worker;
  try{
-  const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
-  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading ticket image… "+Math.round((m.progress||0)*100)+"%"}});
-  const modes=["11","6","12"];let parsed=[],bestText="";
-  for(let i=0;i<modes.length;i++){
-   status.textContent="Scanning ticket… pass "+(i+1)+" of "+modes.length;
-   await worker.setParameters({tessedit_pageseg_mode:modes[i],preserve_interword_spaces:"1"});
-   const result=await worker.recognize(canvas),text=result.data.text||"",candidate=extractTicketNumbers(text);
-   if(candidate.length>parsed.length){parsed=candidate;bestText=text}
+  const T=await loadTicketOcr(),canvas=await prepareOcrImage(file),variants=await makeOcrOrientations(canvas);
+  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading ticket serial strip… "+Math.round((m.progress||0)*100)+"%"}});
+  let parsed=[],pass=0;
+  for(let v=0;v<variants.length;v++){
+   for(const mode of ["6","11"]){
+    pass++;status.textContent="Scanning ticket strip… pass "+pass+" of "+(variants.length*2);
+    await worker.setParameters({tessedit_pageseg_mode:mode,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -"});
+    const result=await worker.recognize(variants[v]),candidate=extractTicketNumbers(result.data.text||"");
+    if(candidate.length>parsed.length)parsed=candidate;
+    if(parsed.length>=Number($("quantity").value))break;
+   }
    if(parsed.length>=Number($("quantity").value))break;
   }
-  if(!parsed.length){status.textContent="No complete ticket number detected. Try a closer, sharper photo with the serial-number strip clearly visible, or enter the numbers manually.";notify("No ticket numbers detected. You can still enter them manually.");return}
-  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")],quantity=rows.length,accepted=parsed.slice(0,quantity);
-  accepted.forEach((t,i)=>{const row=rows[i];if(!row)return;row.querySelector("[data-prefix]").value=t.prefix;row.querySelector("[data-alpha]").value=t.alphabet;row.querySelector("[data-main]").value=t.main});
-  if(parsed.length>quantity)status.textContent=accepted.length+" ticket(s) filled. "+(parsed.length-quantity)+" extra number(s) detected; increase the manually selected quantity or enter extras yourself.";
-  else status.textContent=accepted.length+" ticket number(s) extracted. Please verify every field; OCR can misread digits.";
-  $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});
-  notify(accepted.length+" ticket row(s) filled. Review before saving.");
- }catch(err){status.textContent=err.message||"Ticket scan failed. Enter numbers manually.";notify(status.textContent)}
+  const quantity=Number($("quantity").value);
+  if(!parsed.length){status.textContent="Could not read the serial range clearly. Use the Start / End range fields below; the app will generate the series for your confirmation.";notify("No reliable range detected. Manual range entry is available.");return}
+  if(parsed.length!==quantity){status.textContent="Detected "+parsed.length+" ticket(s), but this purchase is set to "+quantity+". Change quantity or use the range generator; nothing has been saved.";notify("Detected ticket count does not match selected quantity. Please review.");return}
+  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")];
+  parsed.forEach((t,i)=>{const row=rows[i];if(!row)return;row.querySelector("[data-prefix]").value=t.prefix;row.querySelector("[data-alpha]").value=t.alphabet;row.querySelector("[data-main]").value=t.main});
+  status.textContent=parsed.length+" ticket(s) generated from the visible serial range. Review every field before saving.";
+  $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});notify(parsed.length+" ticket rows generated. Please verify before saving.");
+ }catch(err){status.textContent=err.message||"Ticket scan failed. Use the range generator or enter numbers manually.";notify(status.textContent)}
  finally{if(worker)try{await worker.terminate()}catch{}button.disabled=false}
 }
 async function savePurchase(e,editing=null){e.preventDefault();const error=$("form-error");error.textContent="";const type=$("lottery-type").value,date=$("draw-date").value,time=$("draw-time").value,q=Number($("quantity").value),group=$("alphabet-group").value;
