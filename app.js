@@ -403,7 +403,7 @@ function resultOcrDigits(text){
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
   const locationLine=lines.find(x=>/\b(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\b/i.test(x))||"";
   const location=locationLine.replace(/.*?(?:WINNER(?:'S)? LOCATION|SOLD AT|SOLD FROM|TICKET SOLD)\s*[:.-]?\s*/i,"").trim().slice(0,120);
-  return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",firstPrizeLocation:location,sectionsFound:starts.filter(n=>n>=0).length};
+  return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
 async function scanResultPhoto(file){
  const button=$("scan-result-photo"),status=$("result-ocr-status");if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
