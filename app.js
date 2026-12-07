@@ -398,8 +398,8 @@ function resultOcrDigits(text){
   const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
   const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
   const drawDate=dateMatch?year+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
-  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*:?00?\s*(AM|PM)\b|\b(1|6|8)\s*PM\b/i);
-  const timeHour=timeMatch?(timeMatch[1]||timeMatch[3]):"";
+  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*(?::?00)?\s*PM\b/i);
+  const timeHour=timeMatch?timeMatch[1]:"";
   const drawTime=timeHour?(timeHour==="1"?"1pm":timeHour==="6"?"6pm":"8pm"):"";
   const drawNoText=labelled(/\bDRAW\s*(?:NO|NUMBER|#)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.#-]?\s*(\d{1,6})/i);
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
