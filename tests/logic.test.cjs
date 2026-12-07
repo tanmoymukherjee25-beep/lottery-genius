@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const source = fs.readFileSync('app.js', 'utf8');
+require('fake-indexeddb/auto');
 
 function extractFunction(name) {
   const marker = `function ${name}(`;
@@ -250,4 +251,159 @@ test('result deletion removes only the selected result and its draw alerts trans
   assert.match(deleteHandler, /database\.transaction\(STORE,"readwrite"\)/);
   assert.match(deleteHandler, /x\.id===id\|\|\(x\.type==="alert"&&x\.drawKey===drawKey\)/);
   assert.match(deleteHandler, /tx\.oncomplete=resolve/);
+});
+
+
+const writePurchaseRecords = new Function(extractFunction('writePurchaseRecords') + '; return writePurchaseRecords;')();
+const deletePurchaseRecords = new Function(extractFunction('deletePurchaseRecords') + '; return deletePurchaseRecords;')();
+const writeResultRecord = new Function(extractFunction('writeResultRecord') + '; return writeResultRecord;')();
+const deleteResultRecords = new Function(extractFunction('deleteResultRecords') + '; return deleteResultRecords;')();
+
+let transactionDbCounter = 0;
+async function createTransactionDb(t) {
+  const name = 'lottery-genius-transaction-test-' + (++transactionDbCounter);
+  const request = indexedDB.open(name, 1);
+  request.onupgradeneeded = () => {
+    const store = request.result.createObjectStore('records', {keyPath:'id', autoIncrement:true});
+    store.createIndex('uniqueSerial', 'uniqueSerial', {unique:true});
+  };
+  const db = await new Promise((resolve,reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  t.after(async () => {
+    db.close();
+    await new Promise(resolve => {
+      const deletion = indexedDB.deleteDatabase(name);
+      deletion.onsuccess = deletion.onerror = deletion.onblocked = () => resolve();
+    });
+  });
+  return db;
+}
+async function idbTransaction(db, callback) {
+  const tx = db.transaction('records','readwrite');
+  callback(tx.objectStore('records'));
+  await new Promise((resolve,reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  });
+}
+async function readIdbRecords(db) {
+  const tx = db.transaction('records','readonly'), request = tx.objectStore('records').getAll();
+  return new Promise((resolve,reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+const purchaseRecord = (extra={}) => ({type:'purchase',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Rise Monday',quantity:5,amount:35,createdAt:'2026-12-08T01:00:00.000Z',...extra});
+const ticketRecords = (purchaseId,serials) => serials.map((uniqueSerial,index)=>({type:'ticket',purchaseId,lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Rise Monday',ticketIndex:index+1,prefix:'91',alphabet:'A',main:String(index+1).padStart(5,'0'),uniqueSerial}));
+const alertRecord = (ticketId,drawKey='dear|2026-12-08|1pm') => ({type:'alert',ticketId,drawKey,read:false});
+
+test('real IndexedDB transaction commits purchase and every ticket together', async t => {
+  const db = await createTransactionDb(t);
+  await idbTransaction(db,store => writePurchaseRecords(store,purchaseRecord(),ticketRecords(undefined,['a','b','c','d','e'])));
+  const rows = await readIdbRecords(db);
+  assert.equal(rows.filter(x=>x.type==='purchase').length,1);
+  assert.equal(rows.filter(x=>x.type==='ticket').length,5);
+  assert.ok(rows.filter(x=>x.type==='ticket').every(x=>x.purchaseId===rows.find(y=>y.type==='purchase').id));
+});
+
+test('real IndexedDB abort rolls back purchase creation when a ticket insert fails', async t => {
+  const db = await createTransactionDb(t);
+  await assert.rejects(idbTransaction(db,store => writePurchaseRecords(store,purchaseRecord(),ticketRecords(undefined,['duplicate','duplicate']))));
+  assert.deepEqual(await readIdbRecords(db),[]);
+});
+
+test('real IndexedDB transaction replaces purchase tickets and only their linked alerts', async t => {
+  const db = await createTransactionDb(t);
+  await idbTransaction(db,store => {
+    store.add(purchaseRecord());
+    store.add({...ticketRecords(1,['old-a'])[0],id:2,purchaseId:1});
+    store.add({...ticketRecords(1,['old-b'])[0],id:3,purchaseId:1});
+    store.add({...alertRecord(2),id:4});
+    store.add({...alertRecord(3),id:5});
+    store.add({...alertRecord(999,'other|draw|8pm'),id:6});
+  });
+  const existing = (await readIdbRecords(db)).find(x=>x.type==='purchase');
+  await idbTransaction(db,store => writePurchaseRecords(store,purchaseRecord({id:existing.id,quantity:5}),ticketRecords(existing.id,['new-a','new-b','new-c','new-d','new-e']),existing.id));
+  const rows = await readIdbRecords(db);
+  assert.equal(rows.filter(x=>x.type==='purchase').length,1);
+  assert.equal(rows.filter(x=>x.type==='ticket').length,5);
+  assert.equal(rows.filter(x=>x.type==='alert'&&x.drawKey==='dear|2026-12-08|1pm').length,0);
+  assert.equal(rows.filter(x=>x.type==='alert'&&x.drawKey==='other|draw|8pm').length,1);
+});
+
+test('real IndexedDB abort preserves old purchase, tickets and alerts when an edit fails', async t => {
+  const db = await createTransactionDb(t);
+  await idbTransaction(db,store => {
+    store.add(purchaseRecord());
+    store.add({...ticketRecords(1,['old'])[0],id:2,purchaseId:1});
+    store.add({...alertRecord(2),id:3});
+  });
+  const before = await readIdbRecords(db);
+  await assert.rejects(idbTransaction(db,store => writePurchaseRecords(store,purchaseRecord({id:1,amount:35}),ticketRecords(1,['duplicate','duplicate']),1)));
+  assert.deepEqual(await readIdbRecords(db),before);
+});
+
+test('purchase deletion removes only its purchase, tickets and ticket-linked alerts', async t => {
+  const db = await createTransactionDb(t);
+  await idbTransaction(db,store => {
+    store.add(purchaseRecord());
+    store.add({...ticketRecords(1,['owned'])[0],id:2,purchaseId:1});
+    store.add({...alertRecord(2),id:3});
+    store.add({...alertRecord(700,'other|draw|8pm'),id:4});
+    store.add(purchaseRecord({id:5,drawDate:'2026-12-09',drawName:'Other draw'}));
+  });
+  await idbTransaction(db,store => {
+    const request=store.getAll();
+    request.onsuccess=()=>deletePurchaseRecords(store,1,request.result);
+  });
+  const rows=await readIdbRecords(db);
+  assert.deepEqual(rows.map(x=>x.id).sort((a,b)=>a-b),[4,5]);
+});
+
+test('result edit keeps its ID and removes old-draw alerts in the same transaction', async t => {
+  const db=await createTransactionDb(t);
+  await idbTransaction(db,store=>{
+    store.add({id:1,type:'result',lottery:'dear',drawDate:'2026-12-07',drawTime:'8pm',drawName:'Old draw'});
+    store.add({...alertRecord(2,'dear|2026-12-07|8pm'),id:2});
+    store.add({...alertRecord(3,'dear|2026-12-08|1pm'),id:3});
+  });
+  const old=(await readIdbRecords(db)).find(x=>x.type==='result');
+  await idbTransaction(db,store=>writeResultRecord(store,{type:'result',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'New draw'},old));
+  const rows=await readIdbRecords(db);
+  assert.equal(rows.filter(x=>x.type==='result').length,1);
+  assert.equal(rows.find(x=>x.type==='result').id,1);
+  assert.equal(rows.find(x=>x.type==='result').drawName,'New draw');
+  assert.equal(rows.filter(x=>x.type==='alert'&&x.drawKey==='dear|2026-12-07|8pm').length,0);
+  assert.equal(rows.filter(x=>x.type==='alert'&&x.drawKey==='dear|2026-12-08|1pm').length,1);
+});
+
+test('real IndexedDB abort rolls back result edit and old-alert cleanup together', async t => {
+  const db=await createTransactionDb(t);
+  await idbTransaction(db,store=>{
+    store.add({id:1,type:'result',lottery:'dear',drawDate:'2026-12-07',drawTime:'8pm',drawName:'Old draw'});
+    store.add({...alertRecord(2,'dear|2026-12-07|8pm'),id:2});
+    store.add({id:3,type:'purchase',uniqueSerial:'collision'});
+  });
+  const before=await readIdbRecords(db),old=before.find(x=>x.type==='result');
+  await assert.rejects(idbTransaction(db,store=>writeResultRecord(store,{type:'result',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Bad edit',uniqueSerial:'collision'},old)));
+  assert.deepEqual(await readIdbRecords(db),before);
+});
+
+test('result deletion removes only the selected result and its matching draw alerts', async t => {
+  const db=await createTransactionDb(t);
+  await idbTransaction(db,store=>{
+    store.add({id:1,type:'result',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm'});
+    store.add({...alertRecord(2,'dear|2026-12-08|1pm'),id:2});
+    store.add({id:3,type:'result',lottery:'sikkim',drawDate:'2026-12-08',drawTime:'6pm'});
+    store.add({...alertRecord(4,'sikkim|2026-12-08|6pm'),id:4});
+  });
+  await idbTransaction(db,store=>{
+    const request=store.getAll();
+    request.onsuccess=()=>deleteResultRecords(store,1,'dear|2026-12-08|1pm',request.result);
+  });
+  const rows=await readIdbRecords(db);
+  assert.deepEqual(rows.map(x=>x.id).sort((a,b)=>a-b),[3,4]);
 });
