@@ -522,6 +522,33 @@ function cropResultBox(source,xRatio,topRatio,widthRatio,bottomRatio,scale=2.5){
  const ctx=crop.getContext("2d");ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
  ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);return crop;
 }
+function rotateResultCanvas(source,angle){
+ const radians=angle*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
+ const canvas=document.createElement("canvas");
+ canvas.width=Math.ceil(source.width*cos+source.height*sin);
+ canvas.height=Math.ceil(source.width*sin+source.height*cos);
+ const ctx=canvas.getContext("2d");ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(radians);
+ ctx.drawImage(source,-source.width/2,-source.height/2);return canvas;
+}
+function analyzeResultImageQuality(canvas){
+ const ctx=canvas.getContext("2d",{willReadFrequently:true}),w=canvas.width,h=canvas.height;
+ const step=Math.max(1,Math.floor(Math.min(w,h)/180)),data=ctx.getImageData(0,0,w,h).data;
+ let sum=0,sumSq=0,count=0,dark=0,bright=0,edge=0,edgePairs=0;
+ for(let y=0;y<h;y+=step*2)for(let x=0;x<w;x+=step*2){
+  const i=(y*w+x)*4,l=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+  sum+=l;sumSq+=l*l;count++;if(l<35)dark++;if(l>245)bright++;
+  if(x+step<w){const j=(y*w+x+step)*4,ll=.299*data[j]+.587*data[j+1]+.114*data[j+2];if(Math.abs(l-ll)>45)edge++ ;edgePairs++}
+ }
+ const mean=count?sum/count:0,variance=count?sumSq/count-mean*mean:0;
+ const warnings=[];
+ if(Math.min(w,h)<900)warnings.push("Image resolution is low; use the original photo if possible.");
+ if(mean<55||mean>220)warnings.push("Image is very dark or washed out; improve lighting and retake if possible.");
+ if(variance<350)warnings.push("Image contrast/detail is low; OCR may miss digits.");
+ if(count&&dark/count>.28)warnings.push("Large dark areas may hide printed digits.");
+ if(count&&bright/count>.45)warnings.push("Large overexposed areas may hide printed digits.");
+ if(edgePairs&&edge/edgePairs<.025)warnings.push("Text edges are weak; check every recognised digit carefully.");
+ return {width:w,height:h,meanLuminance:Math.round(mean),contrast:Math.round(Math.sqrt(Math.max(0,variance))),warnings};
+}
 function resultHeaderQuality(text){
  const value=String(text||"").toUpperCase();
  let score=0;
@@ -536,18 +563,28 @@ async function scanResultPhoto(file){
  button.disabled=true;status.textContent="Preparing official result image…";let worker;
  try{
   const T=await loadTicketOcr(),prepared=await prepareOcrImage(file);
+  const imageQuality=analyzeResultImageQuality(prepared);
   const orientations=makeResultOrientations(prepared);
   worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
-  let orientationCandidates=[];
-  for(const item of orientations){
-   const roi=cropResultRegion(item.canvas,0,.27,1.6);
+  async function scoreOrientation(item){
+   const roi=cropResultRegion(item.canvas,0,.29,1.6);
    await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/: "});
    const text=(await worker.recognize(roi)).data.text||"";
-   orientationCandidates.push({...item,text,score:resultHeaderQuality(text)});
+   return {...item,text,score:resultHeaderQuality(text)};
   }
+  let orientationCandidates=[];
+  for(const item of orientations)orientationCandidates.push(await scoreOrientation(item));
   orientationCandidates.sort((a,b)=>b.score-a.score);
-  const selected=orientationCandidates[0],canvas=selected.canvas;
-  status.textContent="Poster orientation selected ("+selected.angle+"°). Reading prize sections…";
+  const cardinalBest=orientationCandidates[0];
+  const fineCandidates=[];
+  for(const angle of [-4,-2,0,2,4]){
+   const canvas=angle===0?cardinalBest.canvas:rotateResultCanvas(cardinalBest.canvas,angle);
+   fineCandidates.push(await scoreOrientation({canvas,angle:((cardinalBest.angle+angle)%360+360)%360,deskew:angle}));
+  }
+  fineCandidates.sort((a,b)=>b.score-a.score);
+  const selected=fineCandidates[0],canvas=selected.canvas;
+  if(selected.score<8)throw Error("The poster header could not be recognised confidently. Try a sharper, straight-on photograph or enter the result manually.");
+  status.textContent="Poster alignment selected ("+selected.angle+"°"+(selected.deskew?" with "+selected.deskew+"° fine rotation":"")+"). Reading prize sections…";
   const serialCrop=cropResultBox(canvas,.30,.175,.60,.255,3.5);
   const metadataCrop=cropResultBox(canvas,.25,.105,.68,.195,3.0);
   const targetedHeader=[];
@@ -578,7 +615,7 @@ async function scanResultPhoto(file){
    candidates.sort((a,b)=>b.values.length-a.values.length);
    prizeTexts[spec.key]=candidates[0];
   }
-  texts.header=orientationCandidates.map(x=>x.text).join("\n")+"\n"+targetedHeader.join("\n");
+  texts.header=selected.text+"\n"+targetedHeader.join("\n");
   texts.prizes=Object.values(prizeTexts).map(x=>x.text).join("\n");
   const fifthCandidates=[];
   const fifthRegion=cropResultRegion(canvas,.70,.96,2.0);
@@ -619,7 +656,7 @@ async function scanResultPhoto(file){
   const assessment=assessResultCompleteness({lottery:$("result-lottery").value,drawDate:$("result-date").value,drawTime:$("result-time").value,firstPrefix:$("first-prefix").value,firstAlphabet:$("first-alpha").value,firstMain:$("first-main").value,consolation:$("consolation-number").value,second:$("second-numbers").value,third:$("third-numbers").value,fourth:$("fourth-numbers").value,fifth:$("fifth-numbers").value});
   $("result-count-summary").innerHTML=assessment.sections.map(section=>"<div>"+section.label+": <b>"+section.count+" / "+section.expected+"</b>"+(section.issues.length?" · "+esc(section.issues.join("; ")):" · Ready")+"</div>").join("")+(assessment.issues.length?'<p class="form-note">Review required: '+esc(assessment.issues.join(" · "))+'</p>':'<p class="form-note">All required sections are complete. Verify every digit against the official image before saving.</p>');
   $("result-validation").dataset.complete=String(assessment.complete);
-  status.textContent="OCR extracted "+extracted+" prize value(s). "+(assessment.complete?"All required sections have the expected counts.":"Review required: "+assessment.issues.join(" · ")+".")+" Verify every digit against the image; OCR is not guaranteed accurate. Nothing has been saved.";
+  status.textContent="OCR extracted "+extracted+" prize value(s). "+(assessment.complete?"All required sections have the expected counts.":"Review required: "+assessment.issues.join(" · ")+".")+" "+(imageQuality.warnings.length?"Image quality warning: "+imageQuality.warnings.join(" "):"Image quality checks passed.")+" Verify every digit against the image; OCR is not guaranteed accurate. Nothing has been saved.";
   $("result-ocr-status").dataset.fileName=file.name;
   $("result-ocr-status").dataset.rawText=raw;
   $("result-ocr-status").dataset.entryMethod="ocr";
