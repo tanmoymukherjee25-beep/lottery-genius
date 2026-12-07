@@ -245,3 +245,8 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 - The Drive app-data folder can contain files other than Lottery Genius backups. Restore now queries only non-trashed files whose names contain the app's `lottery-genius-backup-` prefix, then independently filters candidates by that prefix and JSON MIME type before choosing the newest file.
 - Added a regression test covering unrelated app-data files, wrong MIME types, newest-backup selection, and empty input.
 - This is a source-level and pure-logic safeguard. A live Google OAuth/Drive backup-restore round trip is still outstanding.
+
+
+## Restore transaction regression coverage
+- Added tests that execute the actual `putAll()` helper against a lightweight fake IndexedDB transaction surface: one verifies successful record-set replacement; another simulates transaction abort and verifies the previous record set remains intact.
+- These tests exercise the helper's completion/abort promise behaviour and atomic-replacement expectation, but the fake database is not a real browser IndexedDB implementation. Browser quota, structured-clone, and device-specific transaction behaviour still require Android/browser acceptance testing.
