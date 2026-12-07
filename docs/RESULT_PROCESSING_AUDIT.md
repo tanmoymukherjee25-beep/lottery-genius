@@ -291,3 +291,13 @@ The development CI workflow now installs the pinned \`fake-indexeddb@6.2.4\` tes
 **Important test boundary:** fake-indexeddb provides an in-memory implementation of the IndexedDB API. These are now API-level transaction tests, materially stronger than the previous hand-written transaction mock, but they are not a substitute for Chrome/Android device tests involving the browser's own IndexedDB engine, quota limits, service-worker lifecycle, camera/gallery, or Google OAuth/Drive.
 
 No production deployment has been made. The \`main\` branch remains untouched. Latest CI outcome must be checked for the workflow run triggered by the updated test dependency and test suite before reporting a pass.
+
+
+## CI verification — IndexedDB transaction suite (8 December 2026)
+
+GitHub Actions run **47911672194** completed successfully for commit \`b71c9ff7d32c64ea327c399a8e2dc7d3b11adb88\`:
+- **33/33** Node regression tests passed.
+- The \`node --check app.js\` syntax-check step passed.
+- The workflow successfully installed the pinned \`fake-indexeddb@6.2.4\` dependency before running the suite.
+
+The preceding runs exposed outdated source-structure assertions and a test fixture that accidentally overrode the generated purchase ID on ticket rows. Those were corrected; the successful run above is against the corrected test suite. This CI result validates the isolated persistence helpers and simulated IndexedDB API transactions. It does not establish real Chrome/Android storage behavior or full end-to-end UI acceptance.
