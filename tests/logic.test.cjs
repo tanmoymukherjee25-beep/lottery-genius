@@ -478,3 +478,57 @@ test('result OCR rejects impossible calendar dates and accepts valid leap days',
   assert.equal(resultOcrDigits('DATE: 29/02/2025').drawDate,'');
   assert.equal(resultOcrDigits('DATE: 29/02/2024').drawDate,'2024-02-29');
 });
+
+const assessResultCompleteness = new Function('ALPHABETS', `${extractFunction('assessResultCompleteness')}; return assessResultCompleteness;`)(['A','B','C','D','E','G','H','J','K','L']);
+const parseNumbers = new Function(`${extractFunction('parseNumbers')}; return parseNumbers;`)();
+
+function completeResultFields(overrides={}) {
+  return {
+    lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',
+    firstPrefix:'91',firstAlphabet:'A',firstMain:'04321',consolation:'01234',
+    second:Array.from({length:10},(_,i)=>String(i+1).padStart(5,'0')).join(','),
+    third:Array.from({length:10},(_,i)=>String(i+1).padStart(4,'0')).join(','),
+    fourth:Array.from({length:10},(_,i)=>String(i+11).padStart(4,'0')).join(','),
+    fifth:Array.from({length:100},(_,i)=>String(i).padStart(4,'0')).join(','),
+    ...overrides
+  };
+}
+
+test('result completeness accepts exact required sections and leading zeroes', () => {
+  const result=assessResultCompleteness(completeResultFields());
+  assert.equal(result.complete,true);
+  assert.deepEqual(result.issues,[]);
+  assert.equal(result.sections[5].count,100);
+});
+
+test('result completeness reports missing, extra, malformed and duplicate prize numbers', () => {
+  const fields=completeResultFields({
+    second:'00001,00002,00003,00004,00005,00006,00007,00008,00009',
+    third:'1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011',
+    fourth:'2001,2002,2003,2004,2005,2006,2007,2008,2009,20X0',
+    fifth:Array.from({length:99},(_,i)=>String(i).padStart(4,'0')).join(',')+',0001,0001'
+  });
+  const result=assessResultCompleteness(fields);
+  assert.equal(result.complete,false);
+  assert.match(result.issues.join(' | '),/2nd prize: 9 of 10/);
+  assert.match(result.issues.join(' | '),/3rd prize: 11 of 10/);
+  assert.match(result.issues.join(' | '),/4th prize: 1 malformed/);
+  assert.match(result.issues.join(' | '),/5th prize: .*duplicate/);
+});
+
+test('result completeness rejects malformed first serial, consolation and impossible dates or draw schedules', () => {
+  const bad=assessResultCompleteness(completeResultFields({
+    firstPrefix:'9',firstMain:'1234',firstAlphabet:'Z',consolation:'1234',
+    drawDate:'2026-02-31',drawTime:'6pm'
+  }));
+  assert.equal(bad.complete,false);
+  assert.match(bad.issues.join(' | '),/1st prize serial: .*malformed/);
+  assert.match(bad.issues.join(' | '),/Consolation: .*malformed/);
+  assert.match(bad.issues.join(' | '),/Draw date is missing or invalid/);
+  assert.match(bad.issues.join(' | '),/Draw time does not match/);
+});
+
+test('result number parser rejects duplicates rather than silently collapsing them', () => {
+  assert.throws(()=>parseNumbers('01234, 01234',5),/Duplicate winning numbers/);
+  assert.deepEqual(parseNumbers('01234, 56789',5),['01234','56789']);
+});
