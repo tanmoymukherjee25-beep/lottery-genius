@@ -378,9 +378,11 @@ test('browser perspective correction rectifies a trapezoidal poster and rejects 
     const pixels=warped.getContext('2d').getImageData(0,0,warped.width,warped.height).data;
     let nonWhite=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)nonWhite++;
     let invalidRejected=false;try{window.__lotteryImageTest.warpPerspectiveCanvas(source,[points[0],points[1],points[2]])}catch{invalidRejected=true}
-    return {width:warped.width,height:warped.height,nonWhite,invalidRejected};
+    let crossedRejected=false;try{window.__lotteryImageTest.warpPerspectiveCanvas(source,[points[0],points[2],points[1],points[3]])}catch{crossedRejected=true}
+    return {width:warped.width,height:warped.height,nonWhite,invalidRejected,crossedRejected};
   });
   assert.ok(result.width>=400 && result.height>=600);
   assert.ok(result.nonWhite>100);
   assert.equal(result.invalidRejected,true);
+  assert.equal(result.crossedRejected,true);
 });
