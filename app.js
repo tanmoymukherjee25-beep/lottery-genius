@@ -415,11 +415,16 @@ async function scanResultPhoto(file){
   const result=await worker.recognize(canvas),raw=result.data.text||"",parsed=resultOcrDigits(raw);
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
   if(parsed.first){$("first-prefix").value=parsed.first.prefix;$("first-alpha").value=parsed.first.alphabet;$("first-main").value=parsed.first.main}
+  if(parsed.drawDate){$("result-date").value=parsed.drawDate;$("result-date").dispatchEvent(new Event("change",{bubbles:true}))}
+  if(parsed.drawTime&&$("result-lottery").value!=="sikkim"){$("result-time").value=parsed.drawTime;$("result-time").dispatchEvent(new Event("change",{bubbles:true}))}
+  if(parsed.drawNumber)$("result-draw-number").value=parsed.drawNumber;
+  if(parsed.consolationNumber)$("consolation-number").value=parsed.consolationNumber;
+  if(parsed.firstPrizeLocation)$("first-location").value=parsed.firstPrizeLocation;
   $("second-numbers").value=parsed.second.join(", ");
   $("third-numbers").value=parsed.third.join(", ");
   $("fourth-numbers").value=parsed.fourth.join(", ");
   $("fifth-numbers").value=parsed.fifth.join(", ");
-  ["first-prefix","first-main","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
+  ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
   const counts=[parsed.second.length,parsed.third.length,parsed.fourth.length,parsed.fifth.length];
   const extracted=(parsed.first?1:0)+counts.reduce((a,b)=>a+b,0);
   status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(parsed.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
