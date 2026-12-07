@@ -169,3 +169,87 @@ test('browser end-to-end: purchase creation/editing, result matching and targete
   assert.deepEqual(pageErrors, []);
   await context.close();
 });
+
+
+test('browser integration: Google Drive backup and restore use validated app-data backups', async t => {
+  const browser=await chromium.launch({headless:true});
+  t.after(async()=>browser.close());
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  const pageErrors=[];
+  let uploadBody='',uploadAuthorization='',downloadedFileId='';
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  await page.addInitScript(()=>{
+    window.google={accounts:{oauth2:{initTokenClient:({callback})=>({
+      requestAccessToken:()=>callback({access_token:'lottery-genius-test-token',expires_in:3600})
+    })}}};
+  });
+  await page.route('https://accounts.google.com/**',route=>route.abort());
+  const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}).catch(()=>null);
+  await page.route('https://www.googleapis.com/**',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    if(url.pathname==='/upload/drive/v3/files'&&request.method()==='POST'){
+      uploadBody=request.postData()||'';
+      uploadAuthorization=request.headers()['authorization']||'';
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'uploaded-test-backup',name:'lottery-genius-backup-test.json',mimeType:'application/json'})});
+      return;
+    }
+    if(url.pathname==='/drive/v3/files'&&request.method()==='GET'){
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({files:[
+        {id:'unrelated',name:'notes.json',mimeType:'application/json',modifiedTime:'2026-12-08T12:00:00.000Z'},
+        {id:'wrong-type',name:'lottery-genius-backup-invalid.json',mimeType:'text/plain',modifiedTime:'2026-12-08T11:00:00.000Z'},
+        {id:'valid-old',name:'lottery-genius-backup-old.json',mimeType:'application/json',modifiedTime:'2026-12-07T12:00:00.000Z'},
+        {id:'valid-latest',name:'lottery-genius-backup-latest.json',mimeType:'application/json',modifiedTime:'2026-12-08T10:00:00.000Z'}
+      ]})});
+      return;
+    }
+    if(url.pathname==='/drive/v3/files/valid-latest'&&url.searchParams.get('alt')==='media'){
+      downloadedFileId='valid-latest';
+      const date=today||'2026-12-08';
+      const records=[
+        {id:41,type:'purchase',lottery:'dear',drawDate:date,drawTime:'1pm',drawName:'Drive Restore Test',quantity:1,unitPrice:7,amount:7,createdAt:new Date().toISOString()},
+        {id:42,type:'ticket',purchaseId:41,lottery:'dear',drawDate:date,drawTime:'1pm',drawName:'Drive Restore Test',ticketIndex:1,prefix:'91',alphabet:'A',main:'76543'}
+      ];
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({app:'Lottery Genius',schemaVersion:1,exportedAt:new Date().toISOString(),records})});
+      return;
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{message:'Unexpected test request '+request.url()}})});
+  });
+  await page.goto(origin,{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>document.querySelector('.local')?.textContent.includes('On this device'));
+  await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('records','readwrite'),store=tx.objectStore('records');
+      store.add({id:1,type:'purchase',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Local Drive Test',quantity:1,amount:7,createdAt:new Date().toISOString()});
+      store.add({id:2,type:'ticket',purchaseId:1,lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Local Drive Test',ticketIndex:1,prefix:'91',alphabet:'A',main:'12345'});
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+    db.close();
+  });
+  await page.evaluate(()=>window.dispatchEvent(new Event('load')));
+  await page.locator('[data-view="backup"]').click();
+  await page.locator('#drive-connect').click();
+  await page.getByText('Google Drive connected for this session.').waitFor();
+  await page.locator('#drive-backup').click();
+  await page.waitForFunction(()=>document.querySelector('#drive-status')?.textContent.includes('Backup saved'));
+  assert.match(uploadAuthorization,/Bearer lottery-genius-test-token/);
+  assert.match(uploadBody,/Lottery Genius/);
+  assert.match(uploadBody,/12345/);
+
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#drive-restore').click();
+  await page.waitForFunction(()=>document.querySelector('#ticket-count')?.textContent.trim()==='1');
+  assert.equal(downloadedFileId,'valid-latest');
+  assert.equal(await page.locator('#total-spent').textContent(),'₹7');
+  const restored=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return rows;
+  });
+  assert.deepEqual(restored.map(x=>x.id).sort((a,b)=>a-b),[41,42]);
+  assert.equal(restored.find(x=>x.type==='ticket').main,'76543');
+  assert.deepEqual(pageErrors,[]);
+  await context.close();
+});
