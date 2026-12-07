@@ -720,4 +720,5 @@ function show(view){const views={purchases:["Ticket purchases",""],results:["Dra
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));$("close-view").addEventListener("click",()=>$("workspace").hidden=true);
 openDB().then(updateStats).catch(e=>{document.querySelector(".local").textContent="Storage unavailable";notify(e.message)});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+if(new URLSearchParams(location.search).has("testMode"))window.__lotteryImageTest={rotateResultCanvas,analyzeResultImageQuality,makeResultOrientations};
 })();
