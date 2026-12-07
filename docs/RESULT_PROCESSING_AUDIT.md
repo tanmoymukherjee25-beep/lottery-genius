@@ -348,3 +348,18 @@ GitHub Actions run **47914989168** completed successfully:
 - \`node --check app.js\` passed.
 
 This still does not test Google Drive OAuth/network behavior, OCR recognition quality, Android camera/gallery capture, or offline/service-worker update behavior.
+
+
+## Mocked Google Drive browser integration — successful CI run (8 December 2026)
+
+Added a second Chromium integration scenario that stubs the Google Identity Services token client and intercepts Google Drive HTTP endpoints. It verifies:
+- OAuth token acquisition is passed as a Bearer token to Drive requests (using a fake test token).
+- Backup upload sends the Lottery Genius JSON payload to the Drive upload endpoint.
+- Restore lists app-data files and ignores unrelated filenames and wrong MIME types.
+- The latest eligible Lottery Genius JSON backup is downloaded.
+- The downloaded backup is validated and atomically replaces local records.
+- Dashboard totals and ticket count reflect restored records.
+
+GitHub Actions run **47915300227** passed: 33/33 logic/IndexedDB tests, both Chromium browser integration scenarios, and JavaScript syntax validation.
+
+**Boundary:** this is a mocked transport test. It does not authenticate to a real Google account, exercise real OAuth consent, permissions, quotas, network outages, or actual Google Drive appDataFolder behavior. Real-account acceptance remains outstanding.
