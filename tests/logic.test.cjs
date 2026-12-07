@@ -532,3 +532,25 @@ test('result number parser rejects duplicates rather than silently collapsing th
   assert.throws(()=>parseNumbers('01234, 01234',5),/Duplicate winning numbers/);
   assert.deepEqual(parseNumbers('01234, 56789',5),['01234','56789']);
 });
+
+const extractOcrFixedWidthRows = new Function(`${extractFunction('extractOcrFixedWidthRows')}; return extractOcrFixedWidthRows;`)();
+
+test('fixed-width OCR reconstructs concatenated prize rows without guessing partial rows', () => {
+  assert.deepEqual(
+    extractOcrFixedWidthRows('1216923103372115605261554\\n6505275353761169157693843',5,5),
+    ['12169','23103','37211','56052','61554','65052','75353','76116','91576','93843']
+  );
+  assert.deepEqual(
+    extractOcrFixedWidthRows('07721025189045684895\\n58736575788687468893',4,5),
+    ['0772','1025','1890','4568','4895','5873','6575','7886','8746','8893']
+  );
+  assert.deepEqual(extractOcrFixedWidthRows('1234567890123456789',4,5),[]);
+});
+
+test('fixed-width OCR preserves leading zeroes and repeated values for explicit review', () => {
+  assert.deepEqual(
+    extractOcrFixedWidthRows('01670234027010351918\\n01670234027010351918',4,5),
+    ['0167','0234','0270','1035','1918','0167','0234','0270','1035','1918']
+  );
+  assert.deepEqual(extractOcrFixedWidthRows('O7721025189045684895',4,5),[]);
+});
