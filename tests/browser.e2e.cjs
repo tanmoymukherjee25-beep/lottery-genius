@@ -107,6 +107,7 @@ test('browser end-to-end: purchase/result creation, editing, matching and target
   const originalResultId = await page.locator('[data-edit-result]').getAttribute('data-edit-result');
   await page.locator('[data-edit-result]').click();
   await page.locator('#result-draw-number').fill('77');
+  assert.equal(await page.locator('#result-draw-number').inputValue(),'77');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#result-form button[type="submit"]').click();
   await page.locator('.match-summary').waitFor();
