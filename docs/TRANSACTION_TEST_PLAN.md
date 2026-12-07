@@ -186,3 +186,8 @@ Added a mocked Tesseract-worker Chromium test for the real result-photo scan orc
 ### OCR review-only integration and mobile input assertions — CI pending
 
 The mocked Chromium test now generates a valid 1200×1600 synthetic PNG, verifies the scan form shows 99/100 fifth-prize values as review-required, and confirms IndexedDB contains no saved result after OCR. It also checks camera input `accept=image/*` with `capture=environment` and gallery input `accept=image/*` without a capture hint. Latest commit a8c7850bdf2cef422e1ca319548a39acf2a1e066 has no returned GitHub Actions run or combined status, so these additions remain CI-pending. This does not test Android permissions/device launch or real Tesseract recognition.
+
+
+### Mobile viewport camera/gallery simulation — PASS
+
+GitHub Actions run **47928797579** passed: 46/46 logic/IndexedDB tests, 7/7 Chromium browser tests, and app syntax check. New mobile-emulation test uses 390 × 844 viewport, deviceScaleFactor 2, touch enabled; verifies no horizontal overflow, camera/gallery buttons visible, button-to-input routing, and gallery image selection status. The run also confirms mocked OCR incomplete 99/100 draft remains unsaved. This is Playwright Chromium mobile emulation, not real Android hardware acceptance. Camera permission prompts, OEM picker intents, EXIF rotation, real Tesseract.js recognition, and device performance remain unverified. No safe isolated HTTPS preview is configured; production Pages must not be overwritten.
