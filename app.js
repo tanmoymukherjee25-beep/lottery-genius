@@ -414,22 +414,35 @@ function renderResultHistory(all){
  host.querySelectorAll("[data-delete-result]").forEach(b=>b.addEventListener("click",async()=>{const id=Number(b.dataset.deleteResult);if(!confirm("Delete this draw result? Saved tickets will remain, but their match report will no longer be available."))return;try{const target=(await getAll()).find(x=>x.type==="result"&&x.id===id);if(!target)throw Error("Draw result not found.");const drawKey=[target.lottery,target.drawDate,target.drawTime].join("|");await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>deleteResultRecords(store,id,drawKey,req.result);req.onerror=()=>{try{tx.abort()}catch{}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"));tx.onabort=()=>reject(tx.error||Error("Delete cancelled"))});renderResultHistory(await getAll());notify("Draw result deleted.")}catch(e){notify(e.message||"Could not delete result.")}}));
 }
 
+function extractOcrNumberList(text,digits){
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
+ const rx=new RegExp("(?<!\\d)\\d{"+Number(digits)+"}(?!\\d)","g");
+ return [...new Set(clean.match(rx)||[])];
+}
 function resultOcrDigits(text){
   const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
   const lines=clean.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const findSection=n=>{const re=new RegExp("(?:^|\\b)"+n+"\\s*(?:ST|ND|RD|TH)?\\s*(?:PRIZE|PRIZE AMOUNT)","i");return lines.findIndex(x=>re.test(x))};
   const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]},keys=["second","third","fourth","fifth"];
-  for(let i=0;i<4;i++){if(starts[i]<0)continue;const end=starts.slice(i+1).find(n=>n>starts[i]),section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");values[keys[i]]=[...new Set(section.match(rx)||[])];}
-  const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})[\s-]*([A-EGHJKL])[\s-]*(\d{5})(?!\d)/);
+  for(let i=0;i<4;i++){
+   if(starts[i]<0)continue;
+   const end=starts.slice(i+1).find(n=>n>starts[i]);
+   let section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");
+   // Remove explicitly labelled payout amounts before extracting winning numbers.
+   section=section.replace(/(?:₹|RS\\.?\\s*)\\s*[\\d,]+/g," ");
+   const len=i===0?5:4;
+   values[keys[i]]=extractOcrNumberList(section,len);
+  }
+  const serial=clean.match(/(?:^|[^A-Z0-9])(\\d{2})[\\s-]*([A-EGHJKL])[\\s-]*(\\d{5})(?!\\d)/);
   const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
-  const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
+  const dateText=labelled(/\\b(?:DATE|DRAW DATE)\\b/i),dateMatch=(dateText+" "+clean).match(/\\b(0?[1-9]|[12]\\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\\d{2}|\\d{2})\\b/);
   const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
   const drawDate=dateMatch?year+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
-  const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*(?::?00)?\s*PM\b/i);
+  const timeText=labelled(/\\b(?:DRAW TIME|TIME)\\b/i)+" "+clean,timeMatch=timeText.match(/\\b(1|6|8)\\s*(?::?00)?\\s*PM\\b/i);
   const timeHour=timeMatch?timeMatch[1]:"";
   const drawTime=timeHour?(timeHour==="1"?"1pm":timeHour==="6"?"6pm":"8pm"):"";
-  const drawNoText=labelled(/\bDRAW\s*(?:NO|NUMBER|#)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.#-]?\s*(\d{1,6})/i);
-  const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
+  const drawNoText=labelled(/\\bDRAW\\s*(?:NO|NUMBER|#)\\b/i),drawNoMatch=drawNoText.match(/DRAW\\s*(?:NO|NUMBER|#)\\s*[:.#-]?\\s*(\\d{1,6})/i);
+  const consolationText=labelled(/\\bCONSOLATION\\b/i),consolationMatch=consolationText.match(/\\b(\\d{5})\\b/);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
 function cropResultRegion(source,topRatio,bottomRatio,scale=1.75){
@@ -466,12 +479,12 @@ async function scanResultPhoto(file){
   for(const psm of ["6","11"]){
    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
    const candidate=(await worker.recognize(regions[2].canvas)).data.text||"";
-   const count=(candidate.match(/(?<!\d)\d{4}(?!\d)/g)||[]).length;
+   const count=extractOcrNumberList(candidate,4).length;
    fifthCandidates.push({text:candidate,count,psm});
   }
   const fifthChoice=fifthCandidates.filter(x=>x.count===100).sort((a,b)=>Number(b.psm==="11")-Number(a.psm==="11"))[0]||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
   texts.fifth=fifthChoice.text;
-  const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifth=resultOcrDigits(texts.fifth);
+  const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifthNumbers=extractOcrNumberList(texts.fifth,4);
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
   if(header.first){$("first-prefix").value=header.first.prefix;$("first-alpha").value=header.first.alphabet;$("first-main").value=header.first.main}
@@ -482,9 +495,9 @@ async function scanResultPhoto(file){
   $("second-numbers").value=prizes.second.join(", ");
   $("third-numbers").value=prizes.third.join(", ");
   $("fourth-numbers").value=prizes.fourth.join(", ");
-  $("fifth-numbers").value=fifth.fifth.join(", ");
+  $("fifth-numbers").value=fifthNumbers.join(", ");
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
-  const counts=[prizes.second.length,prizes.third.length,prizes.fourth.length,fifth.fifth.length];
+  const counts=[prizes.second.length,prizes.third.length,prizes.fourth.length,fifthNumbers.length];
   const extracted=(header.first?1:0)+counts.reduce((a,b)=>a+b,0);
   status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(header.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
   $("result-ocr-status").dataset.fileName=file.name;
