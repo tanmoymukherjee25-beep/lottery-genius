@@ -102,3 +102,8 @@ GitHub Actions runs \`tests/browser.e2e.cjs\` in headless Chromium against the a
 - [ ] Deleting the purchase removes its tickets from browser IndexedDB while preserving the result record.
 
 The CI job records this automated run. It does not yet cover purchase/result editing, backup workflows, Google Drive, OCR, mobile camera/gallery or offline acceptance.
+
+
+### Latest automated browser evidence
+
+GitHub Actions run \`47914549048\` passed on 8 December 2026: 33/33 logic/IndexedDB tests, Chromium browser smoke test, and app syntax check. The browser flow verified purchase create/edit/delete, complete manual result entry and matching, history rendering, and result deletion. It uses synthetic data in a disposable browser context. Result editing through the UI, backup/restore, Google Drive, OCR, Android camera/gallery, and offline/service-worker acceptance remain outstanding.
