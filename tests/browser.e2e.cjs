@@ -166,6 +166,17 @@ test('browser end-to-end: purchase creation/editing, result matching and targete
     db.close();return rows.filter(x=>x.type==='result').length;
   });
   assert.equal(remainingResults,0);
+
+  // Verify the installed service worker can reopen the cached app shell offline.
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-view="purchases"]').waitFor();
+  assert.equal(await page.title(),'Lottery Genius');
+  await context.setOffline(false);
+
   assert.deepEqual(pageErrors, []);
   await context.close();
 });
