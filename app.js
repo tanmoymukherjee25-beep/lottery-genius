@@ -248,6 +248,30 @@ async function scanTicketPhoto(file){
  }catch(err){status.textContent=err.message||"Ticket scan failed. Use the range generator or enter numbers manually.";notify(status.textContent)}
  finally{if(worker)try{await worker.terminate()}catch{}button.disabled=false}
 }
+function writePurchaseRecords(store,purchase,tickets,editingId=null){
+ if(editingId){
+  purchase.id=Number(editingId);
+  const req=store.getAll();
+  req.onsuccess=()=>{
+   const oldTickets=req.result.filter(r=>r.type==="ticket"&&r.purchaseId===purchase.id),oldIds=new Set(oldTickets.map(r=>r.id));
+   oldTickets.forEach(r=>store.delete(r.id));
+   req.result.filter(r=>r.type==="alert"&&oldIds.has(r.ticketId)).forEach(r=>store.delete(r.id));
+   store.put(purchase);
+   tickets.forEach((t,index)=>store.add({type:"ticket",purchaseId:purchase.id,lottery:purchase.lottery,drawDate:purchase.drawDate,drawTime:purchase.drawTime,drawName:purchase.drawName,ticketIndex:index+1,...t,createdAt:new Date().toISOString()}));
+  };
+  req.onerror=()=>{try{store.transaction.abort()}catch{}};
+ }else{
+  const request=store.add(purchase);
+  request.onsuccess=()=>{
+   const purchaseId=request.result;
+   tickets.forEach((t,index)=>store.add({type:"ticket",purchaseId,lottery:purchase.lottery,drawDate:purchase.drawDate,drawTime:purchase.drawTime,drawName:purchase.drawName,ticketIndex:index+1,...t,createdAt:new Date().toISOString()}));
+  };
+ }
+}
+function deletePurchaseRecords(store,purchaseId,records){
+ const linked=records.filter(r=>r.type==="ticket"&&r.purchaseId===Number(purchaseId)),ticketIds=new Set(linked.map(r=>r.id));
+ records.filter(r=>r.id===Number(purchaseId)||(r.type==="ticket"&&r.purchaseId===Number(purchaseId))||(r.type==="alert"&&ticketIds.has(r.ticketId))).forEach(r=>store.delete(r.id));
+}
 async function savePurchase(e,editing=null){e.preventDefault();const error=$("form-error");error.textContent="";const type=$("lottery-type").value,date=$("draw-date").value,time=$("draw-time").value,q=Number($("quantity").value),group=$("alphabet-group").value;
 if(!date||!QUANTITIES.includes(q)){error.textContent="Select a valid draw date and ticket quantity.";return}
 if(!allowedGroup(q)&&group!=="g3"){error.textContent="This quantity requires Group 3.";return}
@@ -257,7 +281,7 @@ for(let i=0;i<rows.length;i++){const prefix=rows[i].querySelector("[data-prefix]
 const keys=tickets.map(t=>t.prefix+"-"+t.alphabet+"-"+t.main);if(new Set(keys).size!==keys.length){error.textContent="Duplicate ticket numbers found. Each ticket entry must be unique.";return}
 const drawName=drawLabel(type,time,date),amount=q*7,remarks=$("remarks").value.trim(),purchase={type:"purchase",lottery:type,drawDate:date,drawTime:type==="dear"?time:"6pm",drawName,quantity:q,alphabetGroup:group,unitPrice:7,amount,remarks,createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
 if(!confirm((editing?"Update":"Save")+" "+q+" tickets for "+drawName+"?\nTotal: "+money(amount)+"\n\nPlease confirm the ticket numbers are correct."))return;
-try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);if(editing){purchase.id=editing.id;const req=store.getAll();req.onsuccess=()=>{const oldTickets=req.result.filter(r=>r.type==="ticket"&&r.purchaseId===editing.id),oldTicketIds=new Set(oldTickets.map(r=>r.id));oldTickets.forEach(r=>store.delete(r.id));req.result.filter(r=>r.type==="alert"&&oldTicketIds.has(r.ticketId)).forEach(r=>store.delete(r.id));store.put(purchase);tickets.forEach((t,index)=>store.add({type:"ticket",purchaseId:editing.id,lottery:type,drawDate:date,drawTime:purchase.drawTime,drawName,ticketIndex:index+1,...t,createdAt:new Date().toISOString()}))};req.onerror=()=>reject(req.error)}else{const request=store.add(purchase);request.onsuccess=()=>{const purchaseId=request.result;tickets.forEach((t,index)=>store.add({type:"ticket",purchaseId,lottery:type,drawDate:date,drawTime:purchase.drawTime,drawName,ticketIndex:index+1,...t,createdAt:new Date().toISOString()}))};request.onerror=()=>reject(request.error)}tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save purchase."));tx.onabort=()=>reject(tx.error||Error("Purchase save was cancelled."))});await updateStats();notify(editing?"Purchase updated successfully.":"Purchase and all "+q+" ticket records saved.");historyView()}catch(err){error.textContent=err.message||"Save failed. Please retry.";notify(editing?"Purchase update failed.":"Purchase was not saved.")}}
+try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);writePurchaseRecords(store,purchase,tickets,editing?.id||null)tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save purchase."));tx.onabort=()=>reject(tx.error||Error("Purchase save was cancelled."))});await updateStats();notify(editing?"Purchase updated successfully.":"Purchase and all "+q+" ticket records saved.");historyView()}catch(err){error.textContent=err.message||"Save failed. Please retry.";notify(editing?"Purchase update failed.":"Purchase was not saved.")}}
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 async function historyView(){
@@ -309,7 +333,7 @@ async function historyView(){
  const exportNear=host.querySelector("#export-near-miss");if(exportNear)exportNear.addEventListener("click",()=>{if(!nearMisses.length){notify("There are no near-miss records to export.");return}const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const lines=[["Ticket","Lottery","Draw","Draw date","Prize category","Winning number","Ticket number","Difference","Allowed range"],...nearMisses.map(x=>[x.ticket.prefix+"-"+x.ticket.alphabet+"-"+x.ticket.main,x.ticket.lottery,x.result.drawName,x.result.drawDate,x.prizeName,x.winningNumber,x.ticket.main,x.difference,x.rule])];const csv="\\uFEFF"+lines.map(row=>row.map(quote).join(",")).join("\\r\\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="lottery-genius-near-miss-"+localDate()+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("Near-miss CSV export started.")});
  const nearSearch=host.querySelector("#near-miss-search");if(nearSearch)nearSearch.addEventListener("input",()=>{const q=nearSearch.value.trim().toLowerCase(),items=[...host.querySelectorAll(".near-miss-row")];let shown=0;items.forEach(el=>{const match=el.dataset.search.includes(q);el.hidden=!match;if(match)shown++});const count=host.querySelector("#near-miss-count");if(count)count.textContent=shown+" of "+items.length+" near-miss record(s) shown";});
  host.querySelectorAll("[data-edit-purchase]").forEach(btn=>btn.addEventListener("click",()=>purchaseView(Number(btn.dataset.editPurchase))));
- host.querySelectorAll("[data-delete-purchase]").forEach(btn=>btn.addEventListener("click",async()=>{const id=Number(btn.dataset.deletePurchase);if(!confirm("Delete this purchase and all its individual ticket records? This cannot be undone."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>{const linkedTickets=req.result.filter(r=>r.type==="ticket"&&r.purchaseId===id),ticketIds=new Set(linkedTickets.map(r=>r.id));req.result.filter(r=>r.id===id||(r.type==="ticket"&&r.purchaseId===id)||(r.type==="alert"&&ticketIds.has(r.ticketId))).forEach(r=>store.delete(r.id))};req.onerror=()=>reject(req.error);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});await updateStats();await historyView();notify("Purchase and linked tickets deleted.")}catch(e){notify(e.message||"Could not delete purchase.")}}));
+ host.querySelectorAll("[data-delete-purchase]").forEach(btn=>btn.addEventListener("click",async()=>{const id=Number(btn.dataset.deletePurchase);if(!confirm("Delete this purchase and all its individual ticket records? This cannot be undone."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>deletePurchaseRecords(store,id,req.result);req.onerror=()=>{try{tx.abort()}catch{}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});await updateStats();await historyView();notify("Purchase and linked tickets deleted.")}catch(e){notify(e.message||"Could not delete purchase.")}}));
 }
 
 function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");return [...new Set(parts)]}
@@ -386,7 +410,7 @@ function renderResultHistory(all){
  const results=all.filter(r=>r.type==="result").sort((a,b)=>String(b.drawDate).localeCompare(String(a.drawDate))),host=$("result-history");if(!host)return;
  host.innerHTML='<h3>Saved draw results</h3>'+(results.length?results.map(r=>'<article class="result-history-card"><div><b>'+esc(r.drawName)+'</b><small>'+esc(r.drawDate)+' · '+(r.lottery==="sikkim"?"Sikkim":"Dear Lottery")+'</small></div><div class="result-actions"><button type="button" data-edit-result="'+r.id+'">Edit</button><button type="button" data-delete-result="'+r.id+'">Delete</button></div></article>').join(""):'<p class="muted">No draw results saved yet.</p>');
  host.querySelectorAll("[data-edit-result]").forEach(b=>b.addEventListener("click",()=>resultView(b.dataset.editResult)));
- host.querySelectorAll("[data-delete-result]").forEach(b=>b.addEventListener("click",async()=>{const id=Number(b.dataset.deleteResult);if(!confirm("Delete this draw result? Saved tickets will remain, but their match report will no longer be available."))return;try{const target=(await getAll()).find(x=>x.type==="result"&&x.id===id);if(!target)throw Error("Draw result not found.");const drawKey=[target.lottery,target.drawDate,target.drawTime].join("|");await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>{req.result.filter(x=>x.id===id||(x.type==="alert"&&x.drawKey===drawKey)).forEach(x=>store.delete(x.id))};req.onerror=()=>reject(req.error);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"));tx.onabort=()=>reject(tx.error||Error("Delete cancelled"))});renderResultHistory(await getAll());notify("Draw result deleted.")}catch(e){notify(e.message||"Could not delete result.")}}));
+ host.querySelectorAll("[data-delete-result]").forEach(b=>b.addEventListener("click",async()=>{const id=Number(b.dataset.deleteResult);if(!confirm("Delete this draw result? Saved tickets will remain, but their match report will no longer be available."))return;try{const target=(await getAll()).find(x=>x.type==="result"&&x.id===id);if(!target)throw Error("Draw result not found.");const drawKey=[target.lottery,target.drawDate,target.drawTime].join("|");await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>deleteResultRecords(store,id,drawKey,req.result);req.onerror=()=>{try{tx.abort()}catch{}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"));tx.onabort=()=>reject(tx.error||Error("Delete cancelled"))});renderResultHistory(await getAll());notify("Draw result deleted.")}catch(e){notify(e.message||"Could not delete result.")}}));
 }
 
 function resultOcrDigits(text){
@@ -469,6 +493,19 @@ async function scanResultPhoto(file){
  }catch(err){status.textContent=err.message||"Result photo scan failed. Enter numbers manually.";notify(status.textContent)}
  finally{if(worker)try{await worker.terminate()}catch{}button.disabled=false}
 }
+function writeResultRecord(store,result,existingResult){
+ if(!existingResult){store.add(result);return}
+ result.id=Number(existingResult.id);
+ const oldKey=[existingResult.lottery,existingResult.drawDate,existingResult.drawTime].join("|"),newKey=[result.lottery,result.drawDate,result.drawTime].join("|");
+ if(oldKey!==newKey){
+  const req=store.getAll();
+  req.onsuccess=()=>{req.result.filter(x=>x.type==="alert"&&x.drawKey===oldKey).forEach(x=>store.delete(x.id));store.put(result)};
+  req.onerror=()=>{try{store.transaction.abort()}catch{}};
+ }else store.put(result);
+}
+function deleteResultRecords(store,resultId,drawKey,records){
+ records.filter(x=>x.id===Number(resultId)||(x.type==="alert"&&x.drawKey===drawKey)).forEach(x=>store.delete(x.id));
+}
 async function saveResult(e,existingId){
  e.preventDefault();const error=$("result-error");error.textContent="";
  try{
@@ -485,7 +522,7 @@ async function saveResult(e,existingId){
   if(duplicate)throw Error("A result is already saved for this draw. Use Edit in Saved draw results.");
   const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},consolationNumber,drawNumber,secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,entryMethod:$("result-ocr-status").dataset.entryMethod||"manual",sourceFileName:$("result-ocr-status").dataset.fileName||"",ocrText:$("result-ocr-status").dataset.rawText||"",verifiedAt:new Date().toISOString(),createdAt:existingResult?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
   if(!confirm((existingId?"Update":"Save")+" official result for "+drawName+" and check matching tickets?"))return;
-  const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);if(existingId){result.id=Number(existingId);const oldKey=existingResult?[existingResult.lottery,existingResult.drawDate,existingResult.drawTime].join("|"):"",newKey=[lottery,date,drawTime].join("|");if(oldKey&&oldKey!==newKey){const req=store.getAll();req.onsuccess=()=>req.result.filter(x=>x.type==="alert"&&x.drawKey===oldKey).forEach(x=>store.delete(x.id));req.onerror=()=>{try{tx.abort()}catch{}}}store.put(result)}else store.add(result);
+  const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);writeResultRecord(store,result,existingResult);
   await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save draw result."));tx.onabort=()=>reject(tx.error||Error("Save cancelled."))});
   let fresh=await getAll(),saved=fresh.find(r=>r.type==="result"&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);await syncWinningAlerts(saved,fresh);fresh=await getAll();const newAlerts=fresh.filter(x=>x.type==="alert"&&x.drawKey===[lottery,date,drawTime].join("|")&&!x.read).length;await updateStats();showResultMatches(saved,fresh);notify("Draw result saved. "+newAlerts+" new winning alert(s).");
  }catch(err){error.textContent=err.message||"Could not save result."}
