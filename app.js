@@ -85,7 +85,7 @@ async function purchaseView(editId=null){const today=localDate(),all=await getAl
 <div class="cost-line"><span>Purchase total</span><strong id="purchase-total">₹35</strong></div>
 <p class="form-note" id="group-note"></p>
 <div class="row"><h3>Enter ticket numbers</h3><span class="muted">One row per ticket</span></div>
-<div id="ticket-rows" class="ticket-rows"></div>
+<div class="ticket-scan-tools"><button class="secondary" id="scan-ticket-photo" type="button">▧ Scan ticket photo (OCR)</button><input id="ticket-photo" type="file" accept="image/*" capture="environment" hidden><span id="ticket-scan-status" class="form-note" aria-live="polite">Scan a clear ticket photo, then review every extracted number before saving.</span></div><div id="ticket-rows" class="ticket-rows"></div>
 <label class="full-label">Remarks (optional)<input id="remarks" maxlength="160" placeholder="Shop, series or other note"></label>
 <p class="form-error" id="form-error" role="alert"></p>
 <button class="primary save-purchase" type="submit">${editing?"Save purchase changes":"Review & save purchase"}</button><button class="secondary result-cancel" id="cancel-purchase-edit" type="button" ${editing?"":"hidden"}>Cancel editing</button>
@@ -94,7 +94,51 @@ const type=$("lottery-type"),date=$("draw-date"),time=$("draw-time"),qty=$("quan
 if(editing){type.value=editing.lottery||"dear";qty.value=String(editing.quantity);group.value=editing.alphabetGroup||"g3";time.value=editing.drawTime==="8pm"?"8pm":"1pm";$("remarks").value=editing.remarks||""}
 function refresh(){const isDear=type.value==="dear";$("draw-time-wrap").hidden=!isDear;$("draw-preview").textContent=drawLabel(type.value,time.value,date.value);$("purchase-total").textContent=money(Number(qty.value)*7);if(!allowedGroup(Number(qty.value)))group.value="g3";group.disabled=!allowedGroup(Number(qty.value));renderTicketRows()}
 [type,date,time,qty,group].forEach(el=>el.addEventListener("change",refresh));
+$("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
+$("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
 $("purchase-form").addEventListener("submit",e=>savePurchase(e,editing));if(editing)$("cancel-purchase-edit").addEventListener("click",()=>historyView());refresh();if(editing){oldTickets.forEach((t,i)=>{const row=$("ticket-rows").children[i];if(row){row.querySelector("[data-prefix]").value=t.prefix||"";row.querySelector("[data-alpha]").value=t.alphabet||"A";row.querySelector("[data-main]").value=t.main||""}})}}
+let ticketOcrWorkerPromise=null;
+function loadTicketOcr(){
+ if(ticketOcrWorkerPromise)return ticketOcrWorkerPromise;
+ ticketOcrWorkerPromise=new Promise((resolve,reject)=>{
+  if(window.Tesseract){resolve(window.Tesseract);return}
+  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";script.async=true;
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(Error("OCR engine did not initialise."));
+  script.onerror=()=>{ticketOcrWorkerPromise=null;reject(Error("Could not load the OCR engine. Check your internet connection and retry."))};
+  document.head.appendChild(script);
+ });
+ return ticketOcrWorkerPromise;
+}
+function extractTicketNumbers(text){
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ");
+ const found=[],seen=new Set();
+ const patterns=[
+  /(^|[^A-Z0-9])(\\d{2})\\s*[-.\\/ ]?\\s*([A-EGHJKL])\\s*[-.\\/ ]?\\s*(\\d{5})(?!\\d)/g,
+  /(^|[^A-Z0-9])(\\d{2})\\s+([A-EGHJKL])\\s+(\\d{5})(?!\\d)/g
+ ];
+ for(const re of patterns){for(const m of clean.matchAll(re)){const ticket={prefix:m[2],alphabet:m[3],main:m[4]},key=ticket.prefix+"-"+ticket.alphabet+"-"+ticket.main;if(!seen.has(key)){seen.add(key);found.push(ticket)}}}
+ return found;
+}
+async function scanTicketPhoto(file){
+ const status=$("ticket-scan-status"),button=$("scan-ticket-photo");
+ if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
+ button.disabled=true;status.textContent="Loading OCR engine…";
+ let worker;
+ try{
+  const T=await loadTicketOcr();status.textContent="Reading ticket image…";
+  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading ticket image… "+Math.round((m.progress||0)*100)+"%" }});
+  const result=await worker.recognize(file),parsed=extractTicketNumbers(result.data.text);
+  if(!parsed.length){status.textContent="No complete ticket number detected. Try a sharper, well-lit photo with the full ticket visible.";notify("No ticket numbers detected. You can still enter them manually.");return}
+  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")],quantity=rows.length;
+  const accepted=parsed.slice(0,quantity);
+  accepted.forEach((t,i)=>{const row=rows[i];if(!row)return;row.querySelector("[data-prefix]").value=t.prefix;row.querySelector("[data-alpha]").value=t.alphabet;row.querySelector("[data-main]").value=t.main});
+  if(parsed.length>quantity)status.textContent=accepted.length+" ticket(s) filled. "+(parsed.length-quantity)+" extra number(s) detected; increase the manually selected quantity or enter extras yourself.";
+  else status.textContent=accepted.length+" ticket number(s) extracted. Please verify every field; OCR can misread digits.";
+  $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});
+  notify(accepted.length+" ticket row(s) filled. Review before saving.");
+ }catch(err){status.textContent=err.message||"Ticket scan failed. Enter numbers manually.";notify(status.textContent)}
+ finally{if(worker)try{await worker.terminate()}catch{}button.disabled=false}
+}
 async function savePurchase(e,editing=null){e.preventDefault();const error=$("form-error");error.textContent="";const type=$("lottery-type").value,date=$("draw-date").value,time=$("draw-time").value,q=Number($("quantity").value),group=$("alphabet-group").value;
 if(!date||!QUANTITIES.includes(q)){error.textContent="Select a valid draw date and ticket quantity.";return}
 if(!allowedGroup(q)&&group!=="g3"){error.textContent="This quantity requires Group 3.";return}
