@@ -451,6 +451,16 @@ function extractOcrNumberList(text,digits){
  const rx=new RegExp("(?<!\\d)\\d{"+Number(digits)+"}(?!\\d)","g");
  return [...new Set(clean.match(rx)||[])];
 }
+function extractOcrFixedWidthRows(text,digits,perRow=5){
+ const rows=String(text||"").toUpperCase().replace(/[OQ]/g,"0").split(/\r?\n/);
+ const values=[];
+ for(const row of rows){
+  const compact=row.replace(/[^0-9]/g,"");
+  if(compact.length!==digits*perRow)continue;
+  for(let i=0;i<compact.length;i+=digits)values.push(compact.slice(i,i+digits));
+ }
+ return values;
+}
 function resultOcrDigits(text){
   const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
   const lines=clean.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -499,31 +509,53 @@ async function scanResultPhoto(file){
   const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
   worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
   await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
-  // Separate poster bands so promotional artwork in the middle cannot pollute prize-number extraction.
-  const regions=[
-   {name:"header",canvas:cropResultRegion(canvas,0,.245,1.2)},
-   {name:"prizes",canvas:cropResultRegion(canvas,.245,.465,1.2)},
-   {name:"fifth",canvas:cropResultRegion(canvas,.70,.96,1.75)}
+  // Use fixed poster bands and isolate each prize row. The supplied real posters
+  // print five winning numbers per line; reconstruct only when a line has exactly
+  // 25 digits (2nd prize) or 20 digits (3rd/4th prize).
+  const texts={},regionSpecs=[
+   {key:"second",top:.285,bottom:.355,digits:5},
+   {key:"third",top:.35,bottom:.41,digits:4},
+   {key:"fourth",top:.405,bottom:.47,digits:4}
   ];
-  const texts={};
-  // Header and prize bands use different page segmentation because the header is artwork-heavy
-  // while the prize lists are dense, aligned number rows.
-  await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
-  texts.header=(await worker.recognize(regions[0].canvas)).data.text||"";
-  await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
-  texts.prizes=(await worker.recognize(regions[1].canvas)).data.text||"";
-  // Run both layouts on the 5th-prize grid. Prefer an exact 100-token read rather than
-  // silently accepting a promotional number or a duplicated/missed cell.
+  const headerRegion=cropResultRegion(canvas,0,.25,1.5);
+  const serialRegion=cropResultRegion(canvas,.18,.23,2.2);
+  const prizeTexts={};
+  for(const spec of regionSpecs){
+   const roi=cropResultRegion(canvas,spec.top,spec.bottom,2.5);
+   const candidates=[];
+   for(const psm of ["6","11"]){
+    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
+    const text=(await worker.recognize(roi)).data.text||"";
+    const values=extractOcrFixedWidthRows(text,spec.digits,5);
+    candidates.push({text,values,psm});
+   }
+   candidates.sort((a,b)=>b.values.length-a.values.length);
+   prizeTexts[spec.key]=candidates[0];
+  }
+  await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
+  const headerCandidates=[];
+  for(const roi of [headerRegion,serialRegion]){
+   for(const psm of ["6","11","13"]){
+    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
+    headerCandidates.push((await worker.recognize(roi)).data.text||"");
+   }
+  }
+  texts.header=headerCandidates.join("\n");
+  texts.prizes=Object.values(prizeTexts).map(x=>x.text).join("\n");
   const fifthCandidates=[];
+  const fifthRegion=cropResultRegion(canvas,.70,.96,2.0);
   for(const psm of ["6","11"]){
-   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
-   const candidate=(await worker.recognize(regions[2].canvas)).data.text||"";
+   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
+   const candidate=(await worker.recognize(fifthRegion)).data.text||"";
    const count=extractOcrNumberList(candidate,4).length;
    fifthCandidates.push({text:candidate,count,psm});
   }
   const fifthChoice=fifthCandidates.filter(x=>x.count===100).sort((a,b)=>Number(b.psm==="11")-Number(a.psm==="11"))[0]||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
   texts.fifth=fifthChoice.text;
   const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifthNumbers=extractOcrNumberList(texts.fifth,4);
+  prizes.second=prizeTexts.second.values;
+  prizes.third=prizeTexts.third.values;
+  prizes.fourth=prizeTexts.fourth.values;
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
   if(header.first){$("first-prefix").value=header.first.prefix;$("first-alpha").value=header.first.alphabet;$("first-main").value=header.first.main}
