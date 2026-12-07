@@ -319,3 +319,15 @@ The current browser flow covers:
 The branch CI workflow now installs pinned Playwright and Chromium, runs this browser smoke test after the 33-test IndexedDB/logic suite, then checks application syntax.
 
 This is an initial UI smoke test, not full end-to-end acceptance: editing, duplicate handling, backup import/export, Google Drive OAuth/round-trip, OCR, camera/gallery, offline/service-worker behavior, and Android-specific behavior still need separate tests. CI outcome for the new browser workflow must be checked before claiming it passes.
+
+
+## Chromium end-to-end smoke test — successful CI run (8 December 2026)
+
+GitHub Actions run **47914549048** completed successfully for commit \`764776b8bdb2ef26e9517f512c9ea92b17ed2f2c\`:
+- 33/33 focused logic and IndexedDB transaction tests passed.
+- The Chromium browser smoke test passed.
+- \`node --check app.js\` passed.
+
+The browser test runs the actual application UI in headless Chromium with a fresh browser context and disposable synthetic data. It verified purchase creation, dashboard totals, purchase editing (replacing rather than duplicating its ticket records), complete manual result entry, first-prize match display, history rendering, purchase deletion without deleting the result, and result deletion.
+
+The smoke test does not yet verify result editing through the UI, backup import/export, Google Drive OAuth/round-trip, OCR, Android camera/gallery, offline mode or service-worker update behavior. These remain release-gate items. No production deployment has been made.
