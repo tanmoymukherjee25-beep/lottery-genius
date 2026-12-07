@@ -420,6 +420,7 @@ async function scanResultPhoto(file){
   $("third-numbers").value=parsed.third.join(", ");
   $("fourth-numbers").value=parsed.fourth.join(", ");
   $("fifth-numbers").value=parsed.fifth.join(", ");
+  ["first-prefix","first-main","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
   const counts=[parsed.second.length,parsed.third.length,parsed.fourth.length,parsed.fifth.length];
   const extracted=(parsed.first?1:0)+counts.reduce((a,b)=>a+b,0);
   status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(parsed.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
