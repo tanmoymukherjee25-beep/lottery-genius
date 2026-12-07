@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '..');
@@ -36,6 +37,8 @@ test('browser end-to-end: purchase creation/editing, result matching and targete
   t.after(async () => browser.close());
   const context = await browser.newContext({ acceptDownloads:true });
   const page = await context.newPage();
+  const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(),'lottery-genius-browser-'));
+  t.after(async () => fs.promises.rm(tempDir,{recursive:true,force:true}));
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.route('https://accounts.google.com/**', route => route.abort());
@@ -101,6 +104,21 @@ test('browser end-to-end: purchase creation/editing, result matching and targete
   assert.match(await page.locator('.match-row').first().textContent(), /1st Prize/);
   assert.match(await page.locator('.match-summary').textContent(), /1\s*Winning tickets/i);
 
+  // Export a real local backup through the UI and inspect its envelope.
+  await page.locator('[data-view="backup"]').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#export').click()
+  ]);
+  const backupPath = path.join(tempDir,'valid-backup.json');
+  await download.saveAs(backupPath);
+  const backup = JSON.parse(await fs.promises.readFile(backupPath,'utf8'));
+  assert.equal(backup.app,'Lottery Genius');
+  assert.equal(backup.schemaVersion,1);
+  assert.ok(backup.records.some(x=>x.type==='purchase'));
+  assert.ok(backup.records.some(x=>x.type==='ticket'));
+  assert.ok(backup.records.some(x=>x.type==='result'));
+
   // Result and ticket records remain visible in the real browser's IndexedDB-backed history.
   await page.locator('[data-view="history"]').click();
   await page.locator('.history-card').waitFor();
@@ -122,6 +140,18 @@ test('browser end-to-end: purchase creation/editing, result matching and targete
   assert.equal(stored.filter(x=>x.type==='ticket').length,0);
   assert.equal(stored.filter(x=>x.type==='purchase').length,0);
   assert.equal(stored.filter(x=>x.type==='result').length,1);
+
+  // Restore the exported backup through the UI and verify all records return.
+  await page.locator('[data-view="backup"]').click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#backup-file').setInputFiles(backupPath);
+  await page.waitForFunction(() => document.querySelector('#ticket-count')?.textContent.trim()==='5');
+  const invalidBackupPath=path.join(tempDir,'invalid-backup.json');
+  const invalidBackup={...backup,records:[...backup.records,{...backup.records[0]}]};
+  await fs.promises.writeFile(invalidBackupPath,JSON.stringify(invalidBackup));
+  await page.locator('#backup-file').setInputFiles(invalidBackupPath);
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Backup validation failed'));
+  assert.equal(await page.locator('#ticket-count').textContent(), '5');
 
   // Delete the result independently; the preceding purchase deletion must not have removed it.
   await page.locator('[data-view="results"]').click();
