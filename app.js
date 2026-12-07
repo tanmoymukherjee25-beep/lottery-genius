@@ -421,9 +421,9 @@ async function scanResultPhoto(file){
   await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
   // Separate poster bands so promotional artwork in the middle cannot pollute prize-number extraction.
   const regions=[
-   {name:"header",canvas:cropResultRegion(canvas,0,.245)},
-   {name:"prizes",canvas:cropResultRegion(canvas,.245,.465)},
-   {name:"fifth",canvas:cropResultRegion(canvas,.70,.96)}
+   {name:"header",canvas:cropResultRegion(canvas,0,.245,1.2)},
+   {name:"prizes",canvas:cropResultRegion(canvas,.245,.465,1.2)},
+   {name:"fifth",canvas:cropResultRegion(canvas,.70,.96,1.75)}
   ];
   const texts={};
   // Header and prize bands use different page segmentation because the header is artwork-heavy
@@ -441,7 +441,7 @@ async function scanResultPhoto(file){
    const count=(candidate.match(/(?<!\d)\d{4}(?!\d)/g)||[]).length;
    fifthCandidates.push({text:candidate,count,psm});
   }
-  const fifthChoice=fifthCandidates.find(x=>x.count===100)||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
+  const fifthChoice=fifthCandidates.filter(x=>x.count===100).sort((a,b)=>Number(b.psm==="11")-Number(a.psm==="11"))[0]||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
   texts.fifth=fifthChoice.text;
   const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifth=resultOcrDigits(texts.fifth);
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
