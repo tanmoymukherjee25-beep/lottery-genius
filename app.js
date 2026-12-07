@@ -26,7 +26,7 @@ async function updateStats(){
   const result=results.find(r=>r.lottery===ticket.lottery&&r.drawDate===ticket.drawDate&&r.drawTime===ticket.drawTime);
   if(!result)continue;
   checkedTickets++;
-  const prize=getTicketPrize(ticket,result)||(ticket.main===(result.consolationNumber||result.firstPrize.main)?{name:"Consolation",amount:1000}:null);
+  const prize=getTicketOutcome(ticket,result);
   if(prize){winnings+=prize.amount;winningTickets++}
  }
  const net=winnings-spent,roi=spent?((winnings/spent)*100):0;
@@ -488,12 +488,13 @@ async function saveResult(e,existingId){
  }catch(err){error.textContent=err.message||"Could not save result."}
 }
 function getTicketPrize(t,r){
+function getTicketOutcome(t,r){return getTicketPrize(t,r)||(t.main===(r.consolationNumber||r.firstPrize.main)?{name:"Consolation",amount:1000}:null)}
  const f=r.firstPrize;if(t.prefix===f.prefix&&t.alphabet===f.alphabet&&t.main===f.main)return{name:"1st Prize",amount:10000000};
  if(r.secondNumbers.includes(t.main))return{name:"2nd Prize",amount:10000};
  const suffix=t.main.slice(-4);if(r.thirdNumbers.includes(suffix))return{name:"3rd Prize",amount:500};if(r.fourthNumbers.includes(suffix))return{name:"4th Prize",amount:250};if(r.fifthNumbers.includes(suffix))return{name:"5th Prize",amount:120};return null;
 }
 function showResultMatches(result,all){
- const tickets=all.filter(t=>t.type==="ticket"&&t.lottery===result.lottery&&t.drawDate===result.drawDate&&t.drawTime===result.drawTime),matched=tickets.map(ticket=>({ticket,prize:getTicketPrize(ticket,result)})),outcomes=matched.map(x=>({ticket:x.ticket,prize:x.prize||(x.ticket.main===(result.consolationNumber||result.firstPrize.main)?{name:"Consolation",amount:1000}:null)})),won=outcomes.filter(x=>x.prize),total=won.reduce((n,x)=>n+x.prize.amount,0);
+ const tickets=all.filter(t=>t.type==="ticket"&&t.lottery===result.lottery&&t.drawDate===result.drawDate&&t.drawTime===result.drawTime),matched=tickets.map(ticket=>({ticket,prize:getTicketPrize(ticket,result)})),outcomes=matched.map(x=>({ticket:x.ticket,prize:getTicketOutcome(x.ticket,result)})),won=outcomes.filter(x=>x.prize),total=won.reduce((n,x)=>n+x.prize.amount,0);
  $("view-content").innerHTML='<div class="match-summary"><p class="kicker">RESULT CHECK COMPLETE</p><h3>'+esc(result.drawName)+'</h3><div class="match-stats"><span><b>'+won.length+'</b><small>Winning tickets</small></span><span><b>'+money(total)+'</b><small>Total prize value</small></span></div><p class="form-note">Checked '+tickets.length+' saved ticket(s) for this exact draw. Only the highest applicable prize is counted per ticket.</p></div><div class="match-list">'+(outcomes.length?outcomes.map(x=>'<div class="match-row"><span>'+esc(x.ticket.prefix)+'-'+esc(x.ticket.alphabet)+'-'+esc(x.ticket.main)+'</span><b class="'+(x.prize?'is-winner':'')+'">'+(x.prize?esc(x.prize.name)+' · '+money(x.prize.amount):"No prize")+'</b></div>').join(""):'<p class="muted">No saved tickets were found for this draw.</p>')+'</div><div class="button-row"><button class="primary" id="add-another-result" type="button">Enter another result</button><button class="secondary" id="back-result-history" type="button">Saved results</button></div>';
  $("add-another-result").addEventListener("click",()=>resultView());$("back-result-history").addEventListener("click",()=>resultView());
 }
