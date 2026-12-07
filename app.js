@@ -98,7 +98,7 @@ $("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
 $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
  $("generate-start").addEventListener("click",()=>{
   const status=$("ticket-scan-status"),raw=$("single-start").value.trim().toUpperCase(),quantity=Number($("quantity").value);
-  const m=raw.match(/^(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})$/);
+  const m=raw.match(/^(\d{2})\\s*([A-EGHJKL])\\s*(\d{5})$/);
   if(!m){status.textContent="Starting serial is invalid. Example: 80A 25500";return}
   const prefix=Number(m[1]),startLetter=m[2],startMain=Number(m[3]),letters=alphabetsFor(quantity,group.value);
   if(!letters.includes(startLetter)){status.textContent="Starting alphabet must belong to the selected alphabet group.";return}
@@ -309,7 +309,7 @@ async function historyView(){
  host.querySelectorAll("[data-delete-purchase]").forEach(btn=>btn.addEventListener("click",async()=>{const id=Number(btn.dataset.deletePurchase);if(!confirm("Delete this purchase and all its individual ticket records? This cannot be undone."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),req=store.getAll();req.onsuccess=()=>req.result.filter(r=>r.id===id||(r.type==="ticket"&&r.purchaseId===id)).forEach(r=>store.delete(r.id));req.onerror=()=>reject(req.error);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});await updateStats();await historyView();notify("Purchase and linked tickets deleted.")}catch(e){notify(e.message||"Could not delete purchase.")}}));
 }
 
-function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");return [...new Set(parts)]}
+function parseNumbers(value,length){const parts=String(value||"").split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);if(parts.some(x=>!(new RegExp("^\d{"+length+"}$")).test(x)))throw Error("Enter only "+length+"-digit numbers, separated by commas.");return [...new Set(parts)]}
 function resultView(editId=null){
  getAll().then(all=>{
   const editing=editId?all.find(r=>r.type==="result"&&r.id===Number(editId)):null,d=editing||{};
