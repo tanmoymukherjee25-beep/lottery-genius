@@ -377,3 +377,15 @@ GitHub Actions run **47915524395** completed successfully:
 - \`node --check app.js\` passed.
 
 This verifies the local offline shell in headless Chromium, not Android device behavior, browser storage eviction/quota conditions, real OAuth/Drive, or OCR/camera/gallery.
+
+
+## Result-edit UI flow verified in Chromium — 8 December 2026
+
+Added a deterministic browser step for editing a saved result. The test waits until the asynchronous edit form has loaded the existing first-prize and consolation values, changes the draw name, saves, and verifies that the updated name persists while the IndexedDB result ID remains unchanged. This closes the previous browser-level result-edit coverage gap.
+
+GitHub Actions run **47915773138** passed:
+- 33/33 logic and IndexedDB tests.
+- 2/2 Chromium browser integration tests.
+- App JavaScript syntax check.
+
+The browser suite now covers purchase create/edit/delete; result create/edit/match/delete; local backup export/restore and malformed-backup rejection; mocked Drive upload/restore; and offline cached app-shell reload. Real Google OAuth/Drive, OCR quality, Android camera/gallery and Android device acceptance remain outstanding.
