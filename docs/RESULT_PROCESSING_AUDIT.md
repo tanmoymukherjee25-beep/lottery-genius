@@ -231,3 +231,11 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 ## OCR first-prize serial separator tolerance
 - The first-prize OCR matcher now accepts spaces or hyphens between the two-digit prefix, alphabet and five-digit main number (for example `91 A 04321` and `91-A-04321`). Leading zeroes remain preserved.
 - Added a synthetic regression check for the hyphen-separated form. This new check is committed but still awaits a run on the latest branch head.
+
+
+## Verification status update (8 December 2026)
+- GitHub Actions run **47903042890** completed successfully for commit `7244bdf08b1d5479fccbbbb194ddc8c0482f8e69`: **11/11** logic tests passed and the `node --check app.js` step passed.
+- The current development head has since grown to 14 regression checks. I re-executed all 14 test callbacks against the current branch source in an isolated JavaScript runtime: **14/14 passed**. The current `app.js` also parsed successfully in that runtime.
+- Important distinction: GitHub Actions has not yet run the latest 14-test branch head, so the 14/14 result above is an independent runtime check, not a latest-commit CI result.
+- The earlier test failure at commit `8b3cf947` was a stale incorrect test expectation for consolation amount; the corrected suite subsequently passed 11/11 in GitHub Actions.
+- Browser/IndexedDB transaction, Android camera/gallery OCR, and Google Drive round-trip acceptance tests remain outstanding.
