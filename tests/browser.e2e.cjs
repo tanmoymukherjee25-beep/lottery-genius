@@ -361,3 +361,26 @@ test('browser image-level OCR preprocessing: rotation, deskew geometry and image
   assert.ok(Array.isArray(result.qualityWarnings));
   assert.ok(result.darkWarnings.some(w => /dark|contrast|resolution/i.test(w)));
 });
+
+
+test('browser perspective correction rectifies a trapezoidal poster and rejects invalid corners', async t => {
+  const browser = await chromium.launch({ headless:true });
+  t.after(async () => browser.close());
+  const page = await browser.newPage();
+  await page.goto(origin+'/?testMode=1', { waitUntil:'networkidle' });
+  const result = await page.evaluate(() => {
+    const source=document.createElement('canvas');source.width=600;source.height=800;
+    const ctx=source.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,600,800);
+    ctx.fillStyle='#000';ctx.font='bold 54px Arial';ctx.fillText('97B 99983',160,250);
+    ctx.fillStyle='#d00';ctx.fillRect(100,100,400,4);ctx.fillRect(100,696,400,4);
+    const points=[{x:90,y:70},{x:520,y:110},{x:490,y:735},{x:65,y:690}];
+    const warped=window.__lotteryImageTest.warpPerspectiveCanvas(source,points);
+    const pixels=warped.getContext('2d').getImageData(0,0,warped.width,warped.height).data;
+    let nonWhite=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)nonWhite++;
+    let invalidRejected=false;try{window.__lotteryImageTest.warpPerspectiveCanvas(source,[points[0],points[1],points[2]])}catch{invalidRejected=true}
+    return {width:warped.width,height:warped.height,nonWhite,invalidRejected};
+  });
+  assert.ok(result.width>=400 && result.height>=600);
+  assert.ok(result.nonWhite>100);
+  assert.equal(result.invalidRejected,true);
+});
