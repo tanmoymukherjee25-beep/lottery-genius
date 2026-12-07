@@ -403,6 +403,12 @@ function resultOcrDigits(text){
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
+function cropResultRegion(source,topRatio,bottomRatio){
+ const crop=document.createElement("canvas"),top=Math.round(source.height*topRatio),height=Math.max(1,Math.round(source.height*(bottomRatio-topRatio)));
+ crop.width=source.width;crop.height=height;
+ crop.getContext("2d").drawImage(source,0,top,source.width,height,0,0,crop.width,crop.height);
+ return crop;
+}
 async function scanResultPhoto(file){
  const button=$("scan-result-photo"),status=$("result-ocr-status");if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
  button.disabled=true;status.textContent="Preparing official result image…";let worker;
@@ -410,21 +416,30 @@ async function scanResultPhoto(file){
   const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
   worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
   await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
-  const result=await worker.recognize(canvas),raw=result.data.text||"",parsed=resultOcrDigits(raw);
+  // Separate poster bands so promotional artwork in the middle cannot pollute prize-number extraction.
+  const regions=[
+   {name:"header",canvas:cropResultRegion(canvas,0,.245)},
+   {name:"prizes",canvas:cropResultRegion(canvas,.245,.465)},
+   {name:"fifth",canvas:cropResultRegion(canvas,.70,.96)}
+  ];
+  const texts={};
+  for(const region of regions){const result=await worker.recognize(region.canvas);texts[region.name]=result.data.text||"";}
+  const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifth=resultOcrDigits(texts.fifth);
+  const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
-  if(parsed.first){$("first-prefix").value=parsed.first.prefix;$("first-alpha").value=parsed.first.alphabet;$("first-main").value=parsed.first.main}
-  if(parsed.drawDate){$("result-date").value=parsed.drawDate;$("result-date").dispatchEvent(new Event("change",{bubbles:true}))}
-  if(parsed.drawTime&&$("result-lottery").value!=="sikkim"){$("result-time").value=parsed.drawTime;$("result-time").dispatchEvent(new Event("change",{bubbles:true}))}
-  if(parsed.drawNumber)$("result-draw-number").value=parsed.drawNumber;
-  if(parsed.consolationNumber)$("consolation-number").value=parsed.consolationNumber;
-  $("second-numbers").value=parsed.second.join(", ");
-  $("third-numbers").value=parsed.third.join(", ");
-  $("fourth-numbers").value=parsed.fourth.join(", ");
-  $("fifth-numbers").value=parsed.fifth.join(", ");
+  if(header.first){$("first-prefix").value=header.first.prefix;$("first-alpha").value=header.first.alphabet;$("first-main").value=header.first.main}
+  if(header.drawDate){$("result-date").value=header.drawDate;$("result-date").dispatchEvent(new Event("change",{bubbles:true}))}
+  if(header.drawTime&&$("result-lottery").value!=="sikkim"){$("result-time").value=header.drawTime;$("result-time").dispatchEvent(new Event("change",{bubbles:true}))}
+  if(header.drawNumber)$("result-draw-number").value=header.drawNumber;
+  if(prizes.consolationNumber)$("consolation-number").value=prizes.consolationNumber;
+  $("second-numbers").value=prizes.second.join(", ");
+  $("third-numbers").value=prizes.third.join(", ");
+  $("fourth-numbers").value=prizes.fourth.join(", ");
+  $("fifth-numbers").value=fifth.fifth.join(", ");
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).dispatchEvent(new Event("input",{bubbles:true})));
-  const counts=[parsed.second.length,parsed.third.length,parsed.fourth.length,parsed.fifth.length];
-  const extracted=(parsed.first?1:0)+counts.reduce((a,b)=>a+b,0);
-  status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(parsed.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
+  const counts=[prizes.second.length,prizes.third.length,prizes.fourth.length,fifth.fifth.length];
+  const extracted=(header.first?1:0)+counts.reduce((a,b)=>a+b,0);
+  status.textContent="OCR extracted "+extracted+" value(s). Detected: 1st "+(header.first?"1/1":"0/1")+", 2nd "+counts[0]+"/10, 3rd "+counts[1]+"/10, 4th "+counts[2]+"/10, 5th "+counts[3]+"/100. Missing or short sections must be completed manually. Verify every digit against the image; OCR is not guaranteed accurate.";
   $("result-ocr-status").dataset.fileName=file.name;
   $("result-ocr-status").dataset.rawText=raw;
   $("result-ocr-status").dataset.entryMethod="ocr";
