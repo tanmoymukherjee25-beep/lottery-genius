@@ -386,6 +386,8 @@ function resultView(editId=null){
     <input id="result-camera" type="file" accept="image/*" capture="environment" hidden>
     <input id="result-photo" type="file" accept="image/*" hidden>
     <button class="secondary" id="scan-result-photo" type="button">Scan selected photo (OCR)</button>
+    <button class="secondary" id="correct-result-perspective" type="button">▱ Correct poster perspective (optional)</button>
+    <p class="form-note">If the poster was photographed at an angle, select its four outer corners before scanning. Otherwise scan normally.</p>
     <p id="result-ocr-status" class="form-note" aria-live="polite">No result image scanned. You can also enter all numbers manually below.</p>
     <details id="result-ocr-raw" hidden><summary>View extracted OCR text</summary><pre id="result-ocr-text"></pre></details>
    </section>
@@ -427,6 +429,20 @@ function resultView(editId=null){
   $("result-file-btn").addEventListener("click",()=>$("result-photo").click());
   ["result-camera","result-photo"].forEach(id=>$(id).addEventListener("change",e=>selectResultImage(e.target)));
   $("scan-result-photo").addEventListener("click",()=>{const chosenId=$("result-ocr-status").dataset.selectedInput||"result-photo",file=$(chosenId).files?.[0];if(file)scanResultPhoto(file);else $("result-ocr-status").textContent="Take a photo or choose an image from Photos / Files first.";});
+  $("correct-result-perspective").addEventListener("click",async()=>{
+   const chosenId=$("result-ocr-status").dataset.selectedInput||"result-photo",file=$(chosenId).files?.[0];
+   if(!file){$("result-ocr-status").textContent="Choose or take a result photograph first.";return}
+   const button=$("correct-result-perspective");button.disabled=true;
+   try{
+    const selection=await choosePerspectiveCorners(file);if(!selection)return;
+    const corrected=await new Promise((resolve,reject)=>selection.canvas.toBlob(blob=>blob?resolve(blob):reject(Error("Could not create corrected image.")),"image/jpeg",.94));
+    const correctedFile=new File([corrected],file.name.replace(/\.[^.]+$/,"")+"_perspective-corrected.jpg",{type:"image/jpeg"});
+    $("result-ocr-status").textContent="Perspective corrected. Starting OCR…";
+    await scanResultPhoto(correctedFile);
+    $("result-ocr-status").dataset.perspectiveCorrected="true";
+   }catch(err){$("result-ocr-status").textContent=err.message||"Perspective correction failed. You can scan the original or enter results manually."}
+   finally{button.disabled=false}
+  });
   const resultFields=()=>({lottery:$("result-lottery").value,drawDate:$("result-date").value,drawTime:$("result-time").value,firstPrefix:$("first-prefix").value.trim(),firstAlphabet:$("first-alpha").value,firstMain:$("first-main").value.trim(),consolation:$("consolation-number").value.trim(),second:$("second-numbers").value,third:$("third-numbers").value,fourth:$("fourth-numbers").value,fifth:$("fifth-numbers").value});
   const updateResultCounts=()=>{
    const assessment=assessResultCompleteness(resultFields());
@@ -523,6 +539,79 @@ function cropResultBox(source,xRatio,topRatio,widthRatio,bottomRatio,scale=2.5){
  crop.width=Math.round(width*scale);crop.height=Math.round(height*scale);
  const ctx=crop.getContext("2d");ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
  ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);return crop;
+}
+
+function solvePerspectiveSystem(matrix,values){
+ const n=values.length,a=matrix.map((row,i)=>row.slice().concat(values[i]));
+ for(let col=0;col<n;col++){
+  let pivot=col;for(let r=col+1;r<n;r++)if(Math.abs(a[r][col])>Math.abs(a[pivot][col]))pivot=r;
+  if(Math.abs(a[pivot][col])<1e-10)throw Error("Selected corners do not form a usable quadrilateral. Please choose four distinct corners.");
+  [a[col],a[pivot]]=[a[pivot],a[col]];
+  const div=a[col][col];for(let j=col;j<=n;j++)a[col][j]/=div;
+  for(let r=0;r<n;r++)if(r!==col){const factor=a[r][col];for(let j=col;j<=n;j++)a[r][j]-=factor*a[col][j];}
+ }
+ return a.map(row=>row[n]);
+}
+function getPerspectiveMap(destinationPoints,sourcePoints){
+ const matrix=[],values=[];
+ for(let i=0;i<4;i++){
+  const {x:u,y:v}=destinationPoints[i],{x,y}=sourcePoints[i];
+  matrix.push([u,v,1,0,0,0,-u*x,-v*x]);values.push(x);
+  matrix.push([0,0,0,u,v,1,-u*y,-v*y]);values.push(y);
+ }
+ return solvePerspectiveSystem(matrix,values);
+}
+function warpPerspectiveCanvas(source,points){
+ if(!Array.isArray(points)||points.length!==4)throw Error("Select four poster corners in order: top-left, top-right, bottom-right, bottom-left.");
+ const [tl,tr,br,bl]=points,distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const width=Math.round(Math.max(distance(tl,tr),distance(bl,br))),height=Math.round(Math.max(distance(tl,bl),distance(tr,br)));
+ if(width<200||height<250)throw Error("The selected poster area is too small. Select the four outer poster corners.");
+ if(width>5000||height>7000||width*height>18000000)throw Error("The selected poster area is too large to correct safely. Use a smaller image.");
+ const output=document.createElement("canvas");output.width=width;output.height=height;
+ const srcCtx=source.getContext("2d",{willReadFrequently:true}),dstCtx=output.getContext("2d",{willReadFrequently:true});
+ const src=srcCtx.getImageData(0,0,source.width,source.height),dst=dstCtx.createImageData(width,height),s=src.data,d=dst.data;
+ const map=getPerspectiveMap([{x:0,y:0},{x:width-1,y:0},{x:width-1,y:height-1},{x:0,y:height-1}],points);
+ const [a,b,c,d0,e,f,g,h]=map;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const den=g*x+h*y+1;if(Math.abs(den)<1e-9)continue;
+  const sx=(a*x+b*y+c)/den,sy=(d0*x+e*y+f)/den;
+  if(sx<0||sy<0||sx>=source.width-1||sy>=source.height-1)continue;
+  const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0;
+  const i=(y*width+x)*4,i00=(y0*source.width+x0)*4,i10=i00+4,i01=i00+source.width*4,i11=i01+4;
+  for(let k=0;k<4;k++){const top=s[i00+k]*(1-fx)+s[i10+k]*fx,bottom=s[i01+k]*(1-fx)+s[i11+k]*fx;d[i+k]=top*(1-fy)+bottom*fy}
+ }
+ dstCtx.putImageData(dst,0,0);return output;
+}
+async function choosePerspectiveCorners(file){
+ const image=await createImageBitmap(file),scale=Math.min(1,1000/Math.max(image.width,image.height));
+ const preview=document.createElement("canvas");preview.width=Math.round(image.width*scale);preview.height=Math.round(image.height*scale);
+ preview.getContext("2d").drawImage(image,0,0,preview.width,preview.height);
+ const overlay=document.createElement("div");
+ overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#101827;color:white;display:flex;flex-direction:column;gap:10px;padding:14px;overflow:auto";
+ const title=document.createElement("h3");title.textContent="Correct poster perspective";
+ const note=document.createElement("p");note.textContent="Tap the four OUTER poster corners in order: top-left, top-right, bottom-right, bottom-left. Keep the entire result poster inside the selection.";
+ const count=document.createElement("p");count.textContent="0 of 4 corners selected";
+ const stage=document.createElement("div");stage.style.cssText="position:relative;margin:auto;max-width:100%;touch-action:manipulation";
+ preview.style.cssText="display:block;max-width:100%;max-height:65vh;width:auto;height:auto";
+ const markers=document.createElement("canvas");markers.width=preview.width;markers.height=preview.height;markers.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+ stage.append(preview,markers);
+ const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;justify-content:center;flex-wrap:wrap";
+ const makeButton=label=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;actions.append(b);return b};
+ const undo=makeButton("Undo last"),reset=makeButton("Reset"),apply=makeButton("Correct & scan"),cancel=makeButton("Cancel");
+ overlay.append(title,note,count,stage,actions);document.body.append(overlay);
+ const points=[];
+ function draw(){
+  count.textContent=points.length+" of 4 corners selected";apply.disabled=points.length!==4;
+  const ctx=markers.getContext("2d");ctx.clearRect(0,0,markers.width,markers.height);
+  if(points.length){ctx.strokeStyle="#00e5ff";ctx.lineWidth=Math.max(3,preview.width/250);ctx.fillStyle="#ffdf00";ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x*scale,p.y*scale):ctx.moveTo(p.x*scale,p.y*scale));if(points.length===4)ctx.closePath();ctx.stroke();points.forEach((p,i)=>{const x=p.x*scale,y=p.y*scale;ctx.beginPath();ctx.arc(x,y,Math.max(7,preview.width/90),0,Math.PI*2);ctx.fill();ctx.fillStyle="#111";ctx.font="bold 18px sans-serif";ctx.fillText(String(i+1),x+8,y-8);ctx.fillStyle="#ffdf00"})}
+ }
+ preview.addEventListener("click",e=>{if(points.length===4)return;const r=preview.getBoundingClientRect();points.push({x:(e.clientX-r.left)*preview.width/r.width/scale,y:(e.clientY-r.top)*preview.height/r.height/scale});draw()});
+ undo.onclick=()=>{points.pop();draw()};reset.onclick=()=>{points.length=0;draw()};
+ const result=await new Promise(resolve=>{
+  apply.onclick=()=>{try{resolve({canvas:warpPerspectiveCanvas(image,points)})}catch(err){note.textContent=err.message}};
+  cancel.onclick=()=>resolve(null);
+ });
+ overlay.remove();image.close?.();return result;
 }
 function rotateResultCanvas(source,angle){
  const radians=angle*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
