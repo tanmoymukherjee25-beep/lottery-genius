@@ -386,3 +386,53 @@ test('browser perspective correction rectifies a trapezoidal poster and rejects 
   assert.equal(result.invalidRejected,true);
   assert.equal(result.crossedRejected,true);
 });
+
+
+test('OCR integration: incomplete prize extraction stays a review-only draft', async t => {
+  const browser = await chromium.launch({ headless:true });
+  t.after(async () => browser.close());
+  const page = await browser.newPage();
+  let recognizeCalls = 0;
+  const second = '11282 56117 56771 63663 67517\\n69535 74993 78567 93051 93773';
+  const third = '0772 1025 1890 4568 4895\\n5873 6575 7886 8746 8893';
+  const fourth = '0167 0234 0270 1035 1918\\n4198 7073 8082 9771 9816';
+  const fifth99 = Array.from({length:99},(_,i)=>String(i+1).padStart(4,'0')).join(' ');
+  await page.addInitScript(() => {
+    let calls=0;
+    const second = '11282 56117 56771 63663 67517\\n69535 74993 78567 93051 93773';
+    const third = '0772 1025 1890 4568 4895\\n5873 6575 7886 8746 8893';
+    const fourth = '0167 0234 0270 1035 1918\\n4198 7073 8082 9771 9816';
+    const fifth = Array.from({length:99},(_,i)=>String(i+1).padStart(4,'0')).join(' ');
+    const header = 'DEAR RISE MONDAY\\nDRAW NO 58\\nDATE 07/12/2026\\nDRAW TIME 1 PM\\n99A 25246';
+    window.__mockOcr = {calls:0};
+    window.Tesseract = { createWorker: async () => ({
+      setParameters: async () => {},
+      recognize: async () => {
+        const n=++calls;window.__mockOcr.calls=calls;
+        let text=header;
+        if(n>=16&&n<=17)text=second;
+        else if(n>=18&&n<=19)text=third;
+        else if(n>=20&&n<=21)text=fourth;
+        else if(n>=22)text=fifth;
+        return {data:{text}};
+      },
+      terminate: async () => {}
+    })};
+  });
+  await page.goto(origin+'/?testMode=1', {waitUntil:'networkidle'});
+  await page.locator('[data-view="results"]').click();
+  await page.locator('#result-photo').setInputFiles({
+    name:'synthetic-result.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a3sAAAAASUVORK5CYII=','base64')
+  });
+  await page.locator('#scan-result-photo').click();
+  await page.waitForFunction(() => document.querySelector('#result-ocr-status')?.textContent.includes('Nothing has been saved.'));
+  assert.match(await page.locator('#result-ocr-status').innerText(),/Review required/);
+  assert.match(await page.locator('#result-count-summary').innerText(),/5th prize: 99 \/ 100/);
+  assert.equal(await page.locator('#first-prefix').inputValue(),'99');
+  assert.equal(await page.locator('#first-alpha').inputValue(),'A');
+  assert.equal(await page.locator('#first-main').inputValue(),'25246');
+  assert.equal(await page.locator('#fifth-numbers').inputValue().split(',').length,99);
+  assert.equal(await page.locator('#result-form button[type="submit"]').count(),1);
+  assert.equal(await page.evaluate(()=>window.__mockOcr.calls),23);
+});
