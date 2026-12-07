@@ -502,13 +502,61 @@ function cropResultRegion(source,topRatio,bottomRatio,scale=1.75){
  crop.getContext("2d").drawImage(source,0,top,source.width,height,0,0,crop.width,crop.height);
  return crop;
 }
+
+function makeResultOrientations(source){
+ const variants=[];
+ for(const angle of [0,90,180,270]){
+  const swap=angle===90||angle===270,c=document.createElement("canvas");
+  c.width=swap?source.height:source.width;c.height=swap?source.width:source.height;
+  const ctx=c.getContext("2d");
+  if(angle){ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(source,-source.width/2,-source.height/2)}
+  else ctx.drawImage(source,0,0);
+  variants.push({canvas:c,angle});
+ }
+ return variants;
+}
+function cropResultBox(source,xRatio,topRatio,widthRatio,bottomRatio,scale=2.5){
+ const crop=document.createElement("canvas"),x=Math.round(source.width*xRatio),y=Math.round(source.height*topRatio);
+ const width=Math.max(1,Math.round(source.width*widthRatio)),height=Math.max(1,Math.round(source.height*(bottomRatio-topRatio)));
+ crop.width=Math.round(width*scale);crop.height=Math.round(height*scale);
+ const ctx=crop.getContext("2d");ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+ ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);return crop;
+}
+function resultHeaderQuality(text){
+ const value=String(text||"").toUpperCase();
+ let score=0;
+ if(/(?:^|[^A-Z0-9])\d{2}0?\s*[- ]?\s*[A-EGHJKL]\s*[- ]?\s*\d{5}(?!\d)/m.test(value))score+=8;
+ if(/\b\d{1,2}[/-]\d{1,2}[/-](?:20)?\d{2}\b/.test(value))score+=4;
+ if(/\bDRAW\s*(?:NO|NUMBER|#)\s*[:.#-]?\s*\d{1,6}\b/.test(value))score+=3;
+ if(/\b(?:1|6|8)\s*(?::?00)?\s*PM\b/.test(value))score+=2;
+ return score;
+}
 async function scanResultPhoto(file){
  const button=$("scan-result-photo"),status=$("result-ocr-status");if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
  button.disabled=true;status.textContent="Preparing official result image…";let worker;
  try{
-  const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
+  const T=await loadTicketOcr(),prepared=await prepareOcrImage(file);
+  const orientations=makeResultOrientations(prepared);
   worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
-  await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
+  let orientationCandidates=[];
+  for(const item of orientations){
+   const roi=cropResultRegion(item.canvas,0,.27,1.6);
+   await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/: "});
+   const text=(await worker.recognize(roi)).data.text||"";
+   orientationCandidates.push({...item,text,score:resultHeaderQuality(text)});
+  }
+  orientationCandidates.sort((a,b)=>b.score-a.score);
+  const selected=orientationCandidates[0],canvas=selected.canvas;
+  status.textContent="Poster orientation selected ("+selected.angle+"°). Reading prize sections…";
+  const serialCrop=cropResultBox(canvas,.30,.175,.60,.255,3.5);
+  const metadataCrop=cropResultBox(canvas,.25,.105,.68,.195,3.0);
+  const targetedHeader=[];
+  for(const [roi,modes] of [[serialCrop,["7","8","13"]],[metadataCrop,["6","11","7"]]]){
+   for(const psm of modes){
+    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/: "});
+    targetedHeader.push((await worker.recognize(roi)).data.text||"");
+   }
+  }
   // Use fixed poster bands and isolate each prize row. The supplied real posters
   // print five winning numbers per line; reconstruct only when a line has exactly
   // 25 digits (2nd prize) or 20 digits (3rd/4th prize).
@@ -517,8 +565,6 @@ async function scanResultPhoto(file){
    {key:"third",top:.35,bottom:.41,digits:4},
    {key:"fourth",top:.405,bottom:.47,digits:4}
   ];
-  const headerRegion=cropResultRegion(canvas,0,.25,1.5);
-  const serialRegion=cropResultRegion(canvas,.18,.23,2.2);
   const prizeTexts={};
   for(const spec of regionSpecs){
    const roi=cropResultRegion(canvas,spec.top,spec.bottom,2.5);
@@ -532,15 +578,7 @@ async function scanResultPhoto(file){
    candidates.sort((a,b)=>b.values.length-a.values.length);
    prizeTexts[spec.key]=candidates[0];
   }
-  await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
-  const headerCandidates=[];
-  for(const roi of [headerRegion,serialRegion]){
-   for(const psm of ["6","11","13"]){
-    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"});
-    headerCandidates.push((await worker.recognize(roi)).data.text||"");
-   }
-  }
-  texts.header=headerCandidates.join("\n");
+  texts.header=orientationCandidates.map(x=>x.text).join("\n")+"\n"+targetedHeader.join("\n");
   texts.prizes=Object.values(prizeTexts).map(x=>x.text).join("\n");
   const fifthCandidates=[];
   const fifthRegion=cropResultRegion(canvas,.70,.96,2.0);
