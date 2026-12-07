@@ -27,7 +27,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run focused business-logic tests
+      - name: Install isolated IndexedDB test dependency
+        run: npm install --no-save --no-audit --no-fund fake-indexeddb@6.2.4
+      - name: Run focused business-logic and IndexedDB transaction tests
         run: node --test tests/logic.test.cjs
       - name: Check app JavaScript syntax
         run: node --check app.js
