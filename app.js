@@ -149,6 +149,7 @@ function extractTicketNumbers(text){
   if(last-first>9)continue;
   for(let i=first;i<=last;i++)add(unique[0].prefix,ALPHABETS[i],unique[0].main);
  }
+ found.sort((a,b)=>a.prefix.localeCompare(b.prefix)||a.main.localeCompare(b.main)||ALPHABETS.indexOf(a.alphabet)-ALPHABETS.indexOf(b.alphabet));
  return found;
 }
 async function prepareOcrImage(file){
