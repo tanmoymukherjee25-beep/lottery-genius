@@ -1,0 +1,64 @@
+# Lottery Genius 2.6.0 — Transaction Test Plan
+
+This is a release-gate checklist for the isolated `release/2.6.0-result-processing` branch. Use a fresh browser profile and disposable test data only. Do not test against a user's live records.
+
+## Test setup
+
+1. Open the beta build in a fresh browser profile (or clear only the beta origin's site data).
+2. Confirm the footer reports 2.6.0 and the app opens without a storage error.
+3. Record the browser/device, date, and test build commit SHA.
+4. Use a fixed synthetic draw date and synthetic serials. Do not use a real prize claim or real ticket purchase.
+
+## A. Result create / read / update / delete
+
+- [ ] Create a Dear 1 PM result with all required fields and exact list sizes: 10 second, 10 third, 10 fourth, 100 fifth.
+- [ ] Confirm the result appears once in Saved draw results and remains after reload.
+- [ ] Edit the result's draw name and one prize number; confirm one result remains for that draw and the edited values persist after reload.
+- [ ] Try saving a second result for the same lottery + date + draw time; confirm duplicate protection blocks it.
+- [ ] Save another result for the same date but a different Dear draw time; confirm it is allowed.
+- [ ] Save a Sikkim 6 PM result; confirm its draw time is 6 PM and it is distinct from Dear draws.
+- [ ] Delete one result; confirm it disappears after reload, saved purchases/tickets remain, and alerts belonging to that exact draw are removed.
+- [ ] Confirm deleting one draw does not delete alerts or results belonging to another draw.
+
+## B. Prize matching and financial totals
+
+Use distinct synthetic tickets so each precedence case can be isolated.
+
+- [ ] 1st prize requires prefix + alphabet + all five main digits.
+- [ ] 2nd prize matches the full five-digit main number regardless of prefix/alphabet.
+- [ ] 3rd, 4th and 5th prizes match only the final four digits.
+- [ ] When a ticket matches multiple prize tiers, only the highest tier is counted.
+- [ ] Consolation uses the explicit consolation number; legacy records without it fall back to the first-prize main number.
+- [ ] Leading zeroes remain intact in all 5-digit and 4-digit entries.
+- [ ] Dashboard totals, history totals, net position and ROI agree with a hand-calculated test ledger.
+
+## C. Winning-alert safeguards
+
+- [ ] Only 1st- and 2nd-prize matches can create alerts.
+- [ ] A ticket purchase timestamp later than the draw time cannot create an alert.
+- [ ] A result saved before the draw time cannot create an alert.
+- [ ] Importing or saving a historical draw cannot create a new alert.
+- [ ] Editing a result reconciles alerts for that draw without duplicates and preserves read/unread state for unchanged alert keys.
+- [ ] Deleting a result removes alerts for that draw only.
+
+## D. Backup / restore integrity
+
+- [ ] Export a local JSON backup containing purchases, tickets, results and alerts.
+- [ ] Confirm the downloaded JSON parses and includes app name, schema version, export timestamp and records.
+- [ ] Add a disposable record, then restore the backup after confirmation.
+- [ ] Confirm the restored record count and each record type match the pre-export snapshot exactly.
+- [ ] Reload the app and confirm restored data persists.
+- [ ] Attempt to restore malformed JSON and an incompatible schema version; confirm restore is rejected and current records remain unchanged.
+- [ ] Repeat with Google Drive only if OAuth is configured for the test account; verify latest-backup restore does not mutate data on a failed download/validation.
+
+## E. Device acceptance
+
+- [ ] Android Chrome: camera action opens camera capture.
+- [ ] Android Chrome: Photos / Files action opens the picker.
+- [ ] OCR fills fields but never saves automatically; missing/incorrect values can be edited manually.
+- [ ] App reload/offline shell works after one successful online load.
+- [ ] No console errors during create, edit, duplicate, delete, export or restore.
+
+## Release decision
+
+Do not label 2.6.0 release-ready until every applicable checkbox above is completed and the tester records the actual outcome. A JavaScript syntax pass or isolated logic test is not evidence of a full IndexedDB/browser transaction pass.
