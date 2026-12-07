@@ -98,10 +98,10 @@ $("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
 $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
  $("generate-ranges").addEventListener("click",()=>{
   const status=$("ticket-scan-status"),raw=$("ticket-ranges").value.trim(),quantity=Number($("quantity").value);
-  const lines=raw.split(/\\n+/).map(x=>x.trim()).filter(Boolean),generated=[];
+  const lines=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean),generated=[];
   if(!lines.length){status.textContent="Enter one start-to-end range per line.";return}
   for(let i=0;i<lines.length;i++){
-   const m=lines[i].toUpperCase().match(/^(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})\\s*(?:TO|THRU|UNTIL|[-–—])\\s*(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})$/);
+   const m=lines[i].toUpperCase().match(/^(\d{2})\s*([A-EGHJKL])\s*(\d{5})\s*(?:TO|THRU|UNTIL|[-–—])\s*(\d{2})\s*([A-EGHJKL])\s*(\d{5})$/);
    if(!m){status.textContent="Range "+(i+1)+" is invalid. Example: 70G 66165 - 70L 66165";return}
    if(m[1]!==m[4]||m[3]!==m[6]){status.textContent="Range "+(i+1)+" must have the same prefix and 5-digit number at both ends.";return}
    const a=ALPHABETS.indexOf(m[2]),b=ALPHABETS.indexOf(m[5]);
@@ -130,13 +130,13 @@ function loadTicketOcr(){
  return ticketOcrWorkerPromise;
 }
 function extractTicketNumbers(text){
- const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\\d)/g,"0").replace(/(?<=\\d)O/g,"0").replace(/[IL](?=\\d{4})/g,"1");
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0").replace(/[IL](?=\d{4})/g,"1");
  const found=[],seen=new Set(),endpoints=[],add=(prefix,alphabet,main)=>{
   const key=prefix+"-"+alphabet+"-"+main;
   if(!seen.has(key)&&ALPHABETS.includes(alphabet)){seen.add(key);found.push({prefix,alphabet,main})}
  };
  // Read visible serial endpoints, then expand the alphabet run.
- const token=/(?:^|[^A-Z0-9])(\\d{2})\\s*[-.\\/_ ]?\\s*([A-EGHJKL])\\s*[-.\\/_ ]?\\s*(\\d{5})(?!\\d)/g;
+ const token=/(?:^|[^A-Z0-9])(\d{2})\s*[-.\/_ ]?\s*([A-EGHJKL])\s*[-.\/_ ]?\s*(\d{5})(?!\d)/g;
  for(const m of clean.matchAll(token)){endpoints.push({prefix:m[1],alphabet:m[2],main:m[3]});add(m[1],m[2],m[3])}
  const groups=new Map();
  endpoints.forEach(t=>{const k=t.prefix+"|"+t.main;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});
