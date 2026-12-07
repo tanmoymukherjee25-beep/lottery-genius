@@ -147,3 +147,11 @@ Still NOT completed:
 - Existing data is therefore not cleared for these validation failures. Valid backups still replace records atomically through one IndexedDB readwrite transaction.
 - JavaScript parse check after this change: PASS.
 - Still not verified in a real browser: actual IndexedDB rollback, downloaded-file contents, Google OAuth/Drive round trip, and Android camera/gallery/OCR. Do not treat this as release approval.
+
+
+## Automated regression harness added
+
+- Added `tests/logic.test.cjs`, which extracts the live prize-matching and backup-validation functions from `app.js` and checks first-prize serial matching, second-prize full-number matching, 3rd–5th suffix matching and precedence, plus backup envelope/record validation.
+- Added `.github/workflows/logic-tests.yml` to run the focused tests and `node --check app.js` on pushes and pull requests to the 2.6.0 development branch.
+- GitHub Actions run lookup for the workflow-creation commit returned no run at the time of this audit. Therefore CI execution is pending and no automated test result is claimed yet.
+- This suite is deliberately a pure-logic regression check. It does not emulate IndexedDB, browser file downloads, OAuth/Drive, OCR, or Android camera/gallery behavior.
