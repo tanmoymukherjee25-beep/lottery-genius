@@ -169,3 +169,19 @@ Still NOT completed:
 - The shared resolver applies the highest matching prize first, then checks the explicit consolation number, with the first-prize main number as a legacy fallback.
 - Added focused regression cases for explicit consolation, non-matching consolation, legacy fallback, and first-prize precedence.
 - These tests are committed but remain unverified by an actual GitHub Actions run; browser-level transaction and Android acceptance checks remain outstanding.
+
+
+## Purchase lifecycle and outcome consistency follow-up
+
+A further source review found that purchase edits replace individual ticket records with new IDs, while purchase deletion removed only the purchase and tickets. In both cases, winning-alert records could remain orphaned because they referenced the old ticket IDs.
+
+Changes made on the development branch:
+- Editing a purchase now removes alerts linked to the replaced ticket IDs inside the same IndexedDB transaction that replaces those tickets.
+- Deleting a purchase now removes its linked tickets and alerts referencing those ticket IDs in one transaction.
+- History & insights now uses the same `getTicketOutcome` resolver as the dashboard and result-match view, so consolation and prize precedence are consistent across all three surfaces.
+- Added source-level regression checks for the two cleanup paths and shared history resolver.
+
+Validation status:
+- Changes are committed to `release/2.6.0-result-processing` only.
+- The new checks are part of the GitHub Actions suite, but no successful Actions run has yet been observed.
+- Real-browser IndexedDB transaction verification remains outstanding; do not treat source-level checks as proof of runtime transaction success.
