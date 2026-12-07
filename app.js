@@ -423,7 +423,7 @@ async function scanResultPhoto(file){
    {name:"fifth",canvas:cropResultRegion(canvas,.70,.96)}
   ];
   const texts={};
-  for(const region of regions){const result=await worker.recognize(region.canvas);texts[region.name]=result.data.text||"";}
+  for(const region of regions){await worker.setParameters({tessedit_pageseg_mode:region.name==="header"?"11":"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});const result=await worker.recognize(region.canvas);texts[region.name]=result.data.text||"";}
   const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifth=resultOcrDigits(texts.fifth);
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
