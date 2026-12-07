@@ -474,3 +474,14 @@ GitHub Actions run **47923614329** passed:
 - App JavaScript syntax check passed.
 
 Limitations: the header test cases validate parser/scoring behavior against transcribed poster text, not image-level OCR recognition against the uploaded originals. Four-way orientation selection is implemented, but perspective/keystone correction is not implemented; it needs a reliable document-boundary detector and must not warp lottery digits speculatively. Actual Android camera/gallery recognition, rotated-photo acceptance, and real-image serial/date accuracy remain manual acceptance checks. No production deployment was made; main remains untouched.
+
+
+## Result-image quality gating and fine deskew — 8 December 2026
+
+The result scanner now measures source-image quality before grayscale/contrast enhancement so warnings reflect the original photograph rather than the processed pixels. It checks image dimensions, mean luminance, contrast, dark/overexposed pixel share and text-edge strength; warnings are displayed alongside the OCR result and do not silently alter or auto-save any result.
+
+Orientation selection now runs four cardinal rotations, then tests a conservative fine deskew set (-4°, -2°, 0°, +2°, +4°) around the strongest cardinal candidate. Each candidate is scored from the poster header; the scanner uses only the selected candidate's header OCR plus dedicated enlarged serial and metadata crops. It no longer merges text from all four rotations, which could mix incorrect serial/date readings. If no candidate reaches the minimum header score, the scan stops and requests a sharper, straighter photograph or manual entry.
+
+Browser image-level regression coverage creates synthetic canvas images and verifies rotated-canvas geometry and low-light/low-detail warnings. GitHub Actions run **47924651581** passed: 46/46 logic and IndexedDB tests, 4/4 Chromium browser tests, and app JavaScript syntax validation.
+
+Limitations: fine deskew corrects small in-plane rotation, not keystone/perspective distortion. Automatic four-corner detection and projective warping have deliberately not been added: no reliable corner detector is currently bundled, and speculative warping can distort or drop lottery digits. Synthetic image tests validate preprocessing geometry/quality checks, not actual Tesseract recognition against the three original poster image files. Real-photo Android acceptance and OCR digit-by-digit accuracy remain outstanding. No production deployment was made; main remains untouched.
