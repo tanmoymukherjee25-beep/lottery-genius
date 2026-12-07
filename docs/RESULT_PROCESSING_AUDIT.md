@@ -265,3 +265,29 @@ A focused review of the purchase and result persistence handlers identified and 
 Source-backed regression checks have been added for exact purchase row counts, the shared purchase/ticket transaction, stable result IDs, timestamp precedence, and result-delete alert cleanup.
 
 **Verification limitation:** these are source changes and source-backed regression assertions. They do not constitute a real-browser IndexedDB test. Browser transaction abort behavior, device storage behavior, and full Android acceptance remain outstanding. No production deployment has been made; main remains untouched.
+
+
+## IndexedDB transaction isolation and rollback tests — 8 December 2026
+
+The purchase/result persistence operations were extracted into small store-level helpers so the transaction boundaries can be exercised directly without mocking the UI:
+
+- \`writePurchaseRecords\`: creates a purchase and its individual ticket records in one readwrite transaction; on edit, verifies the purchase still exists, replaces linked tickets, removes alerts tied to the replaced ticket IDs, and updates the purchase.
+- \`deletePurchaseRecords\`: removes only the selected purchase, its linked tickets, and alerts referencing those ticket IDs.
+- \`writeResultRecord\`: creates a result or updates the existing record while retaining its ID; when draw identity changes, old-draw alerts are deleted in the same transaction as the result update.
+- \`deleteResultRecords\`: removes the selected result and alerts for that exact draw.
+
+The development CI workflow now installs the pinned \`fake-indexeddb@6.2.4\` test dependency and runs the suite against its IndexedDB API implementation. New transaction tests cover:
+- Atomic purchase + ticket creation.
+- Rollback of purchase creation when a ticket insert violates a unique-index constraint.
+- Purchase edit success, linked-alert cleanup, and preservation of unrelated alerts.
+- Full rollback of a failed purchase edit, retaining the previous purchase, tickets, and alerts.
+- Purchase deletion limited to linked records.
+- Result edit with stable record ID and old-draw alert cleanup.
+- Full rollback of a failed result edit, including restoration of old-draw alerts.
+- Result deletion limited to the selected draw.
+- Backup restore commit and rollback using the same IndexedDB implementation.
+- Stale purchase/result edits do not recreate records that were deleted elsewhere.
+
+**Important test boundary:** fake-indexeddb provides an in-memory implementation of the IndexedDB API. These are now API-level transaction tests, materially stronger than the previous hand-written transaction mock, but they are not a substitute for Chrome/Android device tests involving the browser's own IndexedDB engine, quota limits, service-worker lifecycle, camera/gallery, or Google OAuth/Drive.
+
+No production deployment has been made. The \`main\` branch remains untouched. Latest CI outcome must be checked for the workflow run triggered by the updated test dependency and test suite before reporting a pass.
