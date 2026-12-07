@@ -155,3 +155,8 @@ test('result OCR accepts supported PM draw times and rejects AM lookalikes', () 
   assert.equal(parse('TIME: 1:00 AM'), '');
   assert.equal(parse('TIME: 6 AM'), '');
 });
+
+test('result OCR accepts common separators in the 1st-prize ticket serial', () => {
+  const parsed = resultOcrDigits('1ST PRIZE\n91-A-04321');
+  assert.deepEqual(parsed.first, {prefix:'91', alphabet:'A', main:'04321'});
+});
