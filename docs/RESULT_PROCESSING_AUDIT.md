@@ -155,3 +155,9 @@ Still NOT completed:
 - Added `.github/workflows/logic-tests.yml` to run the focused tests and `node --check app.js` on pushes and pull requests to the 2.6.0 development branch.
 - GitHub Actions run lookup for the workflow-creation commit returned no run at the time of this audit. Therefore CI execution is pending and no automated test result is claimed yet.
 - This suite is deliberately a pure-logic regression check. It does not emulate IndexedDB, browser file downloads, OAuth/Drive, OCR, or Android camera/gallery behavior.
+
+
+## CI trigger follow-up
+
+- Added `workflow_dispatch` to the logic-test workflow so a maintainer can start the same checks manually from the GitHub Actions page, in addition to branch pushes and pull requests.
+- A push-triggered run lookup for the workflow update commit still returned no run. This suggests the repository Actions execution/trigger state needs confirmation in GitHub; it is not evidence that the test suite passed or failed.
