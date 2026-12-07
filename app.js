@@ -600,7 +600,13 @@ async function scanResultPhoto(file){
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
   if(header.first){$("first-prefix").value=header.first.prefix;$("first-alpha").value=header.first.alphabet;$("first-main").value=header.first.main}
   if(header.drawDate){$("result-date").value=header.drawDate;$("result-date").dispatchEvent(new Event("change",{bubbles:true}))}
-  if(header.drawTime&&$("result-lottery").value!=="sikkim"){$("result-time").value=header.drawTime;$("result-time").dispatchEvent(new Event("change",{bubbles:true}))}
+  if(header.drawTime){
+   const detectedLottery=header.drawTime==="6pm"?"sikkim":"dear";
+   $("result-lottery").value=detectedLottery;
+   $("result-lottery").dispatchEvent(new Event("change",{bubbles:true}));
+   $("result-time").value=header.drawTime;
+   $("result-time").dispatchEvent(new Event("change",{bubbles:true}));
+  }
   if(header.drawNumber)$("result-draw-number").value=header.drawNumber;
   if(prizes.consolationNumber)$("consolation-number").value=prizes.consolationNumber;
   $("second-numbers").value=prizes.second.join(", ");
