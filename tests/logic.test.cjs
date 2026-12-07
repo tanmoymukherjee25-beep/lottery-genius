@@ -84,3 +84,43 @@ test('purchase edit and delete paths clean alerts linked to replaced ticket IDs'
 test('history uses the shared prize and consolation outcome resolver', () => {
   assert.match(source, /const p=getTicketOutcome\(t,r\);return \{ticket:t,checked:true,prize:p\};/);
 });
+
+
+const resultOcrDigits = new Function(`${extractFunction("resultOcrDigits")}; return resultOcrDigits;`)();
+
+test('result OCR parser preserves leading zeroes and reads draw metadata', () => {
+  const ocr = [
+    'DRAW NO: 57',
+    'DATE: 07/12/2026',
+    'TIME: 8:00 PM',
+    '1ST PRIZE',
+    '91A04321',
+    'CONSOLATION',
+    '01234',
+    '2ND PRIZE',
+    '00001 00002 00003 00004 00005 00006 00007 00008 00009 00010',
+    '3RD PRIZE',
+    '1001 1002 1003 1004 1005 1006 1007 1008 1009 1010',
+    '4TH PRIZE',
+    '2001 2002 2003 2004 2005 2006 2007 2008 2009 2010',
+    '5TH PRIZE',
+    Array.from({length:100},(_,i)=>String(i).padStart(4,'0')).join(' ')
+  ].join('\\n');
+  const parsed = resultOcrDigits(ocr);
+  assert.deepEqual(parsed.first,{prefix:'91',alphabet:'A',main:'04321'});
+  assert.equal(parsed.consolationNumber,'01234');
+  assert.equal(parsed.drawNumber,'57');
+  assert.equal(parsed.drawDate,'2026-12-07');
+  assert.equal(parsed.drawTime,'8pm');
+  assert.equal(parsed.second[0],'00001');
+  assert.equal(parsed.second.length,10);
+  assert.equal(parsed.third.length,10);
+  assert.equal(parsed.fourth.length,10);
+  assert.equal(parsed.fifth.length,100);
+});
+
+test('editing a result to another draw removes alerts from the old draw in the save transaction', () => {
+  assert.match(source, /existingResult=existingId\?all\.find\(r=>r\.type==="result"&&r\.id===Number\(existingId\)\):null/);
+  assert.match(source, /oldKey!==newKey/);
+  assert.match(source, /x\.type==="alert"&&x\.drawKey===oldKey/);
+});
