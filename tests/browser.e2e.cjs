@@ -288,3 +288,40 @@ test('browser integration: Google Drive backup and restore use validated app-dat
   assert.deepEqual(pageErrors,[]);
   await context.close();
 });
+
+test('browser result verification blocks incomplete data and never auto-saves OCR/manual entries', async t => {
+  const browser=await chromium.launch({headless:true});
+  t.after(async()=>browser.close());
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  await page.route('https://accounts.google.com/**',route=>route.abort());
+  await page.goto(origin,{waitUntil:'networkidle'});
+  await page.waitForFunction(()=>document.querySelector('.local')?.textContent.includes('On this device'));
+  await page.locator('[data-view="results"]').click();
+  await page.locator('#first-prefix').fill('91');
+  await page.locator('#first-alpha').selectOption('A');
+  await page.locator('#first-main').fill('04321');
+  await page.locator('#consolation-number').fill('01234');
+  await page.locator('#second-numbers').fill('00001,00002,00003,00004,00005,00006,00007,00008,00009');
+  await page.locator('#third-numbers').fill(Array.from({length:10},(_,i)=>String(i+1).padStart(4,'0')).join(','));
+  await page.locator('#fourth-numbers').fill(Array.from({length:10},(_,i)=>String(i+11).padStart(4,'0')).join(','));
+  await page.locator('#fifth-numbers').fill(Array.from({length:100},(_,i)=>String(i).padStart(4,'0')).join(','));
+  await page.waitForFunction(()=>document.querySelector('#result-count-summary')?.textContent.includes('2nd prize: 9 / 10'));
+  await page.locator('#result-form button[type="submit"]').click();
+  await page.waitForFunction(()=>document.querySelector('#result-error')?.textContent.includes('2nd prize: 9 of 10'));
+  const resultCount=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return rows.filter(x=>x.type==='result').length;
+  });
+  assert.equal(resultCount,0,'incomplete result must not be saved');
+  await page.locator('#second-numbers').fill('00001,00002,00003,00004,00005,00006,00007,00008,00009,00009');
+  await page.waitForFunction(()=>document.querySelector('#result-count-summary')?.textContent.includes('duplicate'));
+  await page.locator('#result-form button[type="submit"]').click();
+  await page.waitForFunction(()=>document.querySelector('#result-error')?.textContent.includes('duplicate'));
+  assert.deepEqual(pageErrors,[]);
+  await context.close();
+});
