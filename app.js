@@ -110,27 +110,53 @@ function loadTicketOcr(){
  return ticketOcrWorkerPromise;
 }
 function extractTicketNumbers(text){
- const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ");
- const found=[],seen=new Set();
- const patterns=[
-  /(^|[^A-Z0-9])(\d{2})\s*[-.\/ ]?\s*([A-EGHJKL])\s*[-.\/ ]?\s*(\d{5})(?!\d)/g,
-  /(^|[^A-Z0-9])(\d{2})\s+([A-EGHJKL])\s+(\d{5})(?!\d)/g
- ];
- for(const re of patterns){for(const m of clean.matchAll(re)){const ticket={prefix:m[2],alphabet:m[3],main:m[4]},key=ticket.prefix+"-"+ticket.alphabet+"-"+ticket.main;if(!seen.has(key)){seen.add(key);found.push(ticket)}}}
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0").replace(/[IL](?=\d{4})/g,"1");
+ const found=[],seen=new Set(),add=(prefix,alphabet,main)=>{
+  const ticket={prefix,alphabet,main},key=prefix+"-"+alphabet+"-"+main;
+  if(!seen.has(key)&&ALPHABETS.includes(alphabet)){seen.add(key);found.push(ticket)}
+ };
+ const re=/(?:^|[^A-Z0-9])(\d{2})\s*[-.\/_ ]?\s*([A-EGHJKL])\s*[-.\/_ ]?\s*(\d{5})(?!\d)/g;
+ for(const m of clean.matchAll(re))add(m[1],m[2],m[3]);
+ // Some printed series show a start and end ticket rather than five separately
+ // printed rows. Expand only a same-prefix, same-main alphabet range.
+ const range=/(\d{2})\s*[-. ]?\s*([A-EGHJKL])\s*(\d{5})\s*(?:TO|THRU|UNTIL|[-–—])\s*(\d{2})\s*[-. ]?\s*([A-EGHJKL])\s*(\d{5})/g;
+ const order=ALPHABETS;
+ for(const m of clean.matchAll(range)){
+  if(m[1]!==m[4]||m[3]!==m[6])continue;
+  const start=order.indexOf(m[2]),end=order.indexOf(m[5]);
+  if(start<0||end<start||end-start>9)continue;
+  for(let i=start;i<=end;i++)add(m[1],order[i],m[3]);
+ }
  return found;
+}
+async function prepareOcrImage(file){
+ const bitmap=await createImageBitmap(file),maxSide=2600,scale=Math.min(2.5,maxSide/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),d=image.data;
+ // Contrast + luminance conversion improves the small dark serial text on coloured ticket stock.
+ for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];const v=Math.max(0,Math.min(255,(y-112)*1.55+128));d[i]=d[i+1]=d[i+2]=v;}
+ ctx.putImageData(image,0,0);
+ return canvas;
 }
 async function scanTicketPhoto(file){
  const status=$("ticket-scan-status"),button=$("scan-ticket-photo");
  if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
- button.disabled=true;status.textContent="Loading OCR engine…";
+ button.disabled=true;status.textContent="Preparing ticket image…";
  let worker;
  try{
-  const T=await loadTicketOcr();status.textContent="Reading ticket image…";
-  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading ticket image… "+Math.round((m.progress||0)*100)+"%" }});
-  const result=await worker.recognize(file),parsed=extractTicketNumbers(result.data.text);
-  if(!parsed.length){status.textContent="No complete ticket number detected. Try a sharper, well-lit photo with the full ticket visible.";notify("No ticket numbers detected. You can still enter them manually.");return}
-  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")],quantity=rows.length;
-  const accepted=parsed.slice(0,quantity);
+  const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
+  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading ticket image… "+Math.round((m.progress||0)*100)+"%"}});
+  const modes=["11","6","12"];let parsed=[],bestText="";
+  for(let i=0;i<modes.length;i++){
+   status.textContent="Scanning ticket… pass "+(i+1)+" of "+modes.length;
+   await worker.setParameters({tessedit_pageseg_mode:modes[i],preserve_interword_spaces:"1"});
+   const result=await worker.recognize(canvas),text=result.data.text||"",candidate=extractTicketNumbers(text);
+   if(candidate.length>parsed.length){parsed=candidate;bestText=text}
+   if(parsed.length>=Number($("quantity").value))break;
+  }
+  if(!parsed.length){status.textContent="No complete ticket number detected. Try a closer, sharper photo with the serial-number strip clearly visible, or enter the numbers manually.";notify("No ticket numbers detected. You can still enter them manually.");return}
+  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")],quantity=rows.length,accepted=parsed.slice(0,quantity);
   accepted.forEach((t,i)=>{const row=rows[i];if(!row)return;row.querySelector("[data-prefix]").value=t.prefix;row.querySelector("[data-alpha]").value=t.alphabet;row.querySelector("[data-main]").value=t.main});
   if(parsed.length>quantity)status.textContent=accepted.length+" ticket(s) filled. "+(parsed.length-quantity)+" extra number(s) detected; increase the manually selected quantity or enter extras yourself.";
   else status.textContent=accepted.length+" ticket number(s) extracted. Please verify every field; OCR can misread digits.";
