@@ -456,3 +456,21 @@ GitHub Actions run **47922677709** passed:
 - App JavaScript syntax check passed.
 
 Important limitation: the transcript fixtures validate the row reconstruction stage against OCR-like text from the three supplied posters. They are not an automated end-to-end Tesseract.js recognition test against the original image bytes on Android. The browser suite still does not prove the recognition quality of the mobile camera/gallery workflow. Manual device acceptance and direct visual digit verification remain required. No production deployment was made; main remains untouched.
+
+
+## First-prize and draw-metadata OCR hardening — 8 December 2026
+
+The result-image scan now evaluates four image orientations (0°, 90°, 180°, 270°) using a header-quality score based on the presence of a plausible first-prize serial, draw date, labelled draw number, and official draw time. It selects the strongest header candidate before processing prize regions. The serial is then read from a dedicated enlarged crop using three Tesseract page-segmentation modes; date and draw metadata are read from a separate enlarged header crop using three modes. This reduces interference from prize tables and promotional panels. A recognised 6 PM draw selects Sikkim; recognised 1 PM or 8 PM selects Dear, with the detected time populated for user review.
+
+Regression tests cover the three supplied poster header patterns:
+- Sikkim: 97B 99983, draw 62, 07/12/26, 6 PM.
+- Dear 1 PM: 99A 25246, draw 58, 07/12/26, 1 PM.
+- Dear 8 PM: 79B 76692, draw 58, 07/12/26, 8 PM.
+- Header orientation scoring rejects unrelated promotional text and favours a complete metadata header.
+
+GitHub Actions run **47923614329** passed:
+- **46/46** logic and IndexedDB tests.
+- **3/3** Chromium browser integration tests.
+- App JavaScript syntax check passed.
+
+Limitations: the header test cases validate parser/scoring behavior against transcribed poster text, not image-level OCR recognition against the uploaded originals. Four-way orientation selection is implemented, but perspective/keystone correction is not implemented; it needs a reliable document-boundary detector and must not warp lottery digits speculatively. Actual Android camera/gallery recognition, rotated-photo acceptance, and real-image serial/date accuracy remain manual acceptance checks. No production deployment was made; main remains untouched.
