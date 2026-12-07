@@ -146,3 +146,12 @@ test('result saving enforces the official lottery draw-time schedule', () => {
   assert.match(saveResult, /lottery==="dear"&&!\["1pm","8pm"\]\.includes\(drawTime\)/);
   assert.match(saveResult, /lottery==="sikkim"&&drawTime!=="6pm"/);
 });
+
+test('result OCR accepts supported PM draw times and rejects AM lookalikes', () => {
+  const parse = text => resultOcrDigits(text).drawTime;
+  assert.equal(parse('DRAW TIME: 1:00 PM'), '1pm');
+  assert.equal(parse('TIME: 6 PM'), '6pm');
+  assert.equal(parse('TIME: 8:00 PM'), '8pm');
+  assert.equal(parse('TIME: 1:00 AM'), '');
+  assert.equal(parse('TIME: 6 AM'), '');
+});
