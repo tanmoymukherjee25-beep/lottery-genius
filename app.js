@@ -436,7 +436,7 @@ async function saveResult(e,existingId){
   const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
   if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
   const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4),drawTime=lottery==="sikkim"?"6pm":time,drawName=$("result-draw-name").value.trim()||drawLabel(lottery,drawTime,date),drawNumber=$("result-draw-number").value.trim(),consolationNumber=$("consolation-number").value.trim()||main,firstPrizeLocation=$("first-location").value.trim();
-  if(!/^\\d{5}$/.test(consolationNumber))throw Error("Consolation number must contain exactly 5 digits.");
+  if(!/^\d{5}$/.test(consolationNumber))throw Error("Consolation number must contain exactly 5 digits.");
   const expected=[["2nd prize",second,10],["3rd prize",third,10],["4th prize",fourth,10],["5th prize",fifth,100]];
   const incomplete=expected.filter(([label,values,count])=>values.length!==count);
   if(incomplete.length)throw Error("Result is incomplete: "+incomplete.map(([label,values,count])=>label+" has "+values.length+" of "+count).join("; ")+". Complete and verify every section before saving.");
