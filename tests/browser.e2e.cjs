@@ -392,18 +392,13 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   const browser = await chromium.launch({ headless:true });
   t.after(async () => browser.close());
   const page = await browser.newPage();
-  let recognizeCalls = 0;
-  const second = '11282 56117 56771 63663 67517\\n69535 74993 78567 93051 93773';
-  const third = '0772 1025 1890 4568 4895\\n5873 6575 7886 8746 8893';
-  const fourth = '0167 0234 0270 1035 1918\\n4198 7073 8082 9771 9816';
-  const fifth99 = Array.from({length:99},(_,i)=>String(i+1).padStart(4,'0')).join(' ');
   await page.addInitScript(() => {
     let calls=0;
-    const second = '11282 56117 56771 63663 67517\\n69535 74993 78567 93051 93773';
-    const third = '0772 1025 1890 4568 4895\\n5873 6575 7886 8746 8893';
-    const fourth = '0167 0234 0270 1035 1918\\n4198 7073 8082 9771 9816';
+    const second = '11282 56117 56771 63663 67517\n69535 74993 78567 93051 93773';
+    const third = '0772 1025 1890 4568 4895\n5873 6575 7886 8746 8893';
+    const fourth = '0167 0234 0270 1035 1918\n4198 7073 8082 9771 9816';
     const fifth = Array.from({length:99},(_,i)=>String(i+1).padStart(4,'0')).join(' ');
-    const header = 'DEAR RISE MONDAY\\nDRAW NO 58\\nDATE 07/12/2026\\nDRAW TIME 1 PM\\n99A 25246';
+    const header = 'DEAR RISE MONDAY\nDRAW NO 58\nDATE 07/12/2026\nDRAW TIME 1 PM\n99A 25246';
     window.__mockOcr = {calls:0};
     window.Tesseract = { createWorker: async () => ({
       setParameters: async () => {},
