@@ -404,9 +404,11 @@ function resultOcrDigits(text){
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
-function cropResultRegion(source,topRatio,bottomRatio){
+function cropResultRegion(source,topRatio,bottomRatio,scale=1.75){
  const crop=document.createElement("canvas"),top=Math.round(source.height*topRatio),height=Math.max(1,Math.round(source.height*(bottomRatio-topRatio)));
- crop.width=source.width;crop.height=height;
+ crop.width=Math.round(source.width*scale);crop.height=Math.round(height*scale);
+ crop.getContext("2d").imageSmoothingEnabled=true;
+ crop.getContext("2d").imageSmoothingQuality="high";
  crop.getContext("2d").drawImage(source,0,top,source.width,height,0,0,crop.width,crop.height);
  return crop;
 }
@@ -424,7 +426,23 @@ async function scanResultPhoto(file){
    {name:"fifth",canvas:cropResultRegion(canvas,.70,.96)}
   ];
   const texts={};
-  for(const region of regions){await worker.setParameters({tessedit_pageseg_mode:region.name==="header"?"11":"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});const result=await worker.recognize(region.canvas);texts[region.name]=result.data.text||"";}
+  // Header and prize bands use different page segmentation because the header is artwork-heavy
+  // while the prize lists are dense, aligned number rows.
+  await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
+  texts.header=(await worker.recognize(regions[0].canvas)).data.text||"";
+  await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
+  texts.prizes=(await worker.recognize(regions[1].canvas)).data.text||"";
+  // Run both layouts on the 5th-prize grid. Prefer an exact 100-token read rather than
+  // silently accepting a promotional number or a duplicated/missed cell.
+  const fifthCandidates=[];
+  for(const psm of ["6","11"]){
+   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
+   const candidate=(await worker.recognize(regions[2].canvas)).data.text||"";
+   const count=(candidate.match(/(?<!\\d)\\d{4}(?!\\d)/g)||[]).length;
+   fifthCandidates.push({text:candidate,count,psm});
+  }
+  const fifthChoice=fifthCandidates.find(x=>x.count===100)||fifthCandidates.sort((a,b)=>Math.abs(a.count-100)-Math.abs(b.count-100))[0];
+  texts.fifth=fifthChoice.text;
   const header=resultOcrDigits(texts.header),prizes=resultOcrDigits(texts.prizes),fifth=resultOcrDigits(texts.fifth);
   const raw="[HEADER]\n"+texts.header+"\n[2ND–4TH PRIZE AREA]\n"+texts.prizes+"\n[5TH PRIZE AREA]\n"+texts.fifth;
   $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
