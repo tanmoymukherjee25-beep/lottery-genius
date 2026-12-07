@@ -363,3 +363,17 @@ Added a second Chromium integration scenario that stubs the Google Identity Serv
 GitHub Actions run **47915300227** passed: 33/33 logic/IndexedDB tests, both Chromium browser integration scenarios, and JavaScript syntax validation.
 
 **Boundary:** this is a mocked transport test. It does not authenticate to a real Google account, exercise real OAuth consent, permissions, quotas, network outages, or actual Google Drive appDataFolder behavior. Real-account acceptance remains outstanding.
+
+
+## Offline app-shell acceptance added — 8 December 2026
+
+Extended the first Chromium UI scenario to wait for service-worker activation, reload once to obtain a controller, switch the browser context offline, and reload the application. The cached app shell and purchase workspace remain available.
+
+GitHub Actions run **47915524395** completed successfully:
+- 33/33 logic and IndexedDB tests passed.
+- 2/2 Chromium browser integration scenarios passed.
+- The first scenario includes purchase create/edit/delete, manual result entry/matching, local backup export/restore, malformed-backup rejection, result deletion, and offline app-shell reload.
+- The second scenario mocks Google Identity Services and Drive endpoints to verify upload and validated restore behavior.
+- \`node --check app.js\` passed.
+
+This verifies the local offline shell in headless Chromium, not Android device behavior, browser storage eviction/quota conditions, real OAuth/Drive, or OCR/camera/gallery.
