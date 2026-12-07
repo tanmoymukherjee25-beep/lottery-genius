@@ -140,3 +140,9 @@ test('winning alerts are restricted to current-day eligible 1st and 2nd prize ti
   assert.match(alertFn, /purchasedAt>drawAt/);
   assert.match(alertFn, /\["1st Prize","2nd Prize"\]\.includes\(prize\.name\)/);
 });
+
+test('result saving enforces the official lottery draw-time schedule', () => {
+  const saveResult = extractFunction('saveResult');
+  assert.match(saveResult, /lottery==="dear"&&!\["1pm","8pm"\]\.includes\(drawTime\)/);
+  assert.match(saveResult, /lottery==="sikkim"&&drawTime!=="6pm"/);
+});
