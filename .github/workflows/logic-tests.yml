@@ -1,0 +1,27 @@
+name: Lottery Genius branch logic tests
+
+on:
+  push:
+    branches:
+      - release/2.6.0-result-processing
+  pull_request:
+    branches:
+      - release/2.6.0-result-processing
+
+permissions:
+  contents: read
+
+jobs:
+  logic-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run focused business-logic tests
+        run: node --test tests/logic.test.cjs
+      - name: Check app JavaScript syntax
+        run: node --check app.js
