@@ -1,5 +1,5 @@
-const CACHE="lottery-genius-shell-v13";
-const FILES=["./","./index.html","./styles.css?v=2.5.5","./app.js?v=2.5.5","./manifest.webmanifest","./icon.svg"];
+const CACHE="lottery-genius-shell-v14";
+const FILES=["./","./index.html","./styles.css?v=2.6.0","./app.js?v=2.6.0","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
 });
