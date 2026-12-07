@@ -433,5 +433,5 @@ test('stale purchase edit aborts instead of recreating a deleted purchase', asyn
 
 test('stale result edit is rejected before a write transaction is opened', () => {
   const saveResult=extractFunction('saveResult');
-  assert.match(saveResult,/if\\(existingId&&!existingResult\\)throw Error\\("This saved result no longer exists\\./);
+  assert.match(saveResult,/if\(existingId&&!existingResult\)throw Error\("This saved result no longer exists\./);
 });
