@@ -437,7 +437,14 @@ function resultOcrDigits(text){
   const labelled=pattern=>{const i=lines.findIndex(x=>pattern.test(x));return i<0?"":lines.slice(i,Math.min(lines.length,i+2)).join(" ")};
   const dateText=labelled(/\b(?:DATE|DRAW DATE)\b/i),dateMatch=(dateText+" "+clean).match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
   const year=dateMatch?(dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3]):"";
-  const drawDate=dateMatch?year+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0"):"";
+  let drawDate="";
+  if(dateMatch){
+   const day=Number(dateMatch[1]),month=Number(dateMatch[2]),yearNumber=Number(year);
+   const checked=new Date(Date.UTC(yearNumber,month-1,day));
+   if(checked.getUTCFullYear()===yearNumber&&checked.getUTCMonth()===month-1&&checked.getUTCDate()===day){
+    drawDate=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+   }
+  }
   const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*(?::?00)?\s*PM\b/i);
   const timeHour=timeMatch?timeMatch[1]:"";
   const drawTime=timeHour?(timeHour==="1"?"1pm":timeHour==="6"?"6pm":"8pm"):"";
