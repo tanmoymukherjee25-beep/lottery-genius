@@ -442,3 +442,17 @@ GitHub Actions run **47917679709** completed successfully:
 - JavaScript syntax check passed.
 
 These tests validate the verification and save-safety logic using synthetic data. They do not establish OCR recognition accuracy against real result photographs, poster-layout coverage, or Android camera/gallery behavior. Those acceptance checks still require user-supplied sample images and device testing. No production deployment has been made; main remains untouched.
+
+
+## Real-poster OCR layout improvements — 8 December 2026
+
+Three user-supplied official result poster layouts (Dear 1 PM, Sikkim 6 PM, Dear 8 PM) were inspected. The prize number rows are printed as five adjacent numbers per line; OCR frequently concatenates the row into a 25-digit (2nd prize) or 20-digit (3rd/4th prize) string, while decorative prize headings are inconsistently recognised. The OCR flow now isolates each prize band by poster position, tries two Tesseract page-segmentation modes for each band, and reconstructs numbers only from complete fixed-width rows. It does not split a partial row or infer missing digits. Leading zeroes are retained, OCR O/Q substitutions are normalised in numeric rows, and repeated values are preserved so the existing duplicate validation can flag them. First-prize serial parsing tolerates a common extra OCR zero before the alphabet, and the consolation number falls back to the first-prize main number when the printed repeated value is not recognised.
+
+Regression coverage includes fixed-width row reconstruction, rejection of partial rows, leading-zero preservation, duplicate preservation, O-to-zero normalisation, and transcript fixtures derived from all three supplied poster layouts.
+
+GitHub Actions run **47922677709** passed:
+- **44/44** logic and IndexedDB tests.
+- **3/3** Chromium browser integration tests.
+- App JavaScript syntax check passed.
+
+Important limitation: the transcript fixtures validate the row reconstruction stage against OCR-like text from the three supplied posters. They are not an automated end-to-end Tesseract.js recognition test against the original image bytes on Android. The browser suite still does not prove the recognition quality of the mobile camera/gallery workflow. Manual device acceptance and direct visual digit verification remain required. No production deployment was made; main remains untouched.
