@@ -138,3 +138,12 @@ Still NOT completed:
 - Full synthetic ledger comparison of dashboard and history totals.
 
 **Release status remains: NOT READY.** Syntax validation and source review do not replace end-to-end browser/device tests.
+
+
+## Development update — backup restore validation hardening
+
+- Added one shared backup-envelope validator for local JSON and Google Drive restore.
+- Restore now rejects unsupported record types, duplicate IDs, non-object records, and missing/invalid positive safe-integer IDs before starting the destructive replace transaction.
+- Existing data is therefore not cleared for these validation failures. Valid backups still replace records atomically through one IndexedDB readwrite transaction.
+- JavaScript parse check after this change: PASS.
+- Still not verified in a real browser: actual IndexedDB rollback, downloaded-file contents, Google OAuth/Drive round trip, and Android camera/gallery/OCR. Do not treat this as release approval.
