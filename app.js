@@ -98,7 +98,7 @@ $("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
 $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
  $("generate-start").addEventListener("click",()=>{
   const status=$("ticket-scan-status"),raw=$("single-start").value.trim().toUpperCase(),quantity=Number($("quantity").value);
-  const m=raw.match(/^(\d{2})\\s*([A-EGHJKL])\\s*(\d{5})$/);
+  const m=raw.match(/^(\d{2})\s*([A-EGHJKL])\s*(\d{5})$/);
   if(!m){status.textContent="Starting serial is invalid. Example: 80A 25500";return}
   const prefix=Number(m[1]),startLetter=m[2],startMain=Number(m[3]),letters=alphabetsFor(quantity,group.value);
   if(!letters.includes(startLetter)){status.textContent="Starting alphabet must belong to the selected alphabet group.";return}
