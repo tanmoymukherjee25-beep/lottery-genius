@@ -156,3 +156,8 @@ The automated browser scenario uses synthetic manual form data to exercise the s
 ### Real-poster OCR row reconstruction checks
 
 Run **47922677709** passed with 44/44 logic/IndexedDB tests, 3/3 Chromium browser tests, and app syntax validation. New synthetic OCR transcript fixtures model the three supplied poster layouts and verify complete fixed-width prize rows (five 5-digit values for 2nd prize, five 4-digit values for 3rd/4th prize per line), leading zeroes, duplicate retention, and rejection of incomplete rows. These tests validate parsing/reconstruction only; original-image Tesseract.js accuracy and Android camera/gallery behavior remain manual acceptance items.
+
+
+### First-prize serial, draw metadata and orientation checks
+
+GitHub Actions run **47923614329** passed with 46/46 logic/IndexedDB tests, 3/3 Chromium browser tests, and JavaScript syntax validation. New tests verify first-prize serial, date, draw number and official time parsing for all three supplied poster header patterns, plus header-quality scoring. The image pipeline now evaluates 0°, 90°, 180° and 270° orientations and runs multiple OCR modes on dedicated serial and metadata crops. This is not proof of real-image OCR accuracy; perspective correction and Android device acceptance remain outstanding.
