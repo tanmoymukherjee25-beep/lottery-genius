@@ -204,6 +204,8 @@ async function prepareOcrImage(file){
  const bitmap=await createImageBitmap(file),maxSide=2600,scale=Math.min(2.5,maxSide/Math.max(bitmap.width,bitmap.height));
  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
  const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ // Assess the untouched source pixels before grayscale/contrast enhancement changes their statistics.
+ canvas.__sourceQuality=analyzeResultImageQuality(canvas);
  const image=ctx.getImageData(0,0,canvas.width,canvas.height),d=image.data;
  // Contrast + luminance conversion improves the small dark serial text on coloured ticket stock.
  for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];const v=Math.max(0,Math.min(255,(y-112)*1.55+128));d[i]=d[i+1]=d[i+2]=v;}
@@ -563,7 +565,7 @@ async function scanResultPhoto(file){
  button.disabled=true;status.textContent="Preparing official result image…";let worker;
  try{
   const T=await loadTicketOcr(),prepared=await prepareOcrImage(file);
-  const imageQuality=analyzeResultImageQuality(prepared);
+  const imageQuality=prepared.__sourceQuality||analyzeResultImageQuality(prepared);
   const orientations=makeResultOrientations(prepared);
   worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
   async function scoreOrientation(item){
