@@ -407,3 +407,31 @@ test('result deletion removes only the selected result and its matching draw ale
   const rows=await readIdbRecords(db);
   assert.deepEqual(rows.map(x=>x.id).sort((a,b)=>a-b),[3,4]);
 });
+
+
+test('real IndexedDB restore commits a complete replacement record set', async t => {
+  const db=await createTransactionDb(t);
+  await idbTransaction(db,store=>store.add({id:1,type:'purchase'}));
+  const realPutAll=new Function('database','STORE',extractFunction('putAll')+'; return putAll;')(db,'records');
+  await realPutAll([{id:8,type:'ticket'},{id:9,type:'result'}]);
+  assert.deepEqual((await readIdbRecords(db)).map(x=>x.id).sort((a,b)=>a-b),[8,9]);
+});
+
+test('real IndexedDB restore abort preserves the original data after a constraint failure', async t => {
+  const db=await createTransactionDb(t);
+  await idbTransaction(db,store=>store.add({id:1,type:'purchase',uniqueSerial:'kept'}));
+  const realPutAll=new Function('database','STORE',extractFunction('putAll')+'; return putAll;')(db,'records');
+  await assert.rejects(realPutAll([{id:8,type:'ticket',uniqueSerial:'duplicate'},{id:9,type:'result',uniqueSerial:'duplicate'}]));
+  assert.deepEqual(await readIdbRecords(db),[{id:1,type:'purchase',uniqueSerial:'kept'}]);
+});
+
+test('stale purchase edit aborts instead of recreating a deleted purchase', async t => {
+  const db=await createTransactionDb(t);
+  await assert.rejects(idbTransaction(db,store=>writePurchaseRecords(store,purchaseRecord({id:77}),ticketRecords(77,['x','y','z','u','v']),77)));
+  assert.deepEqual(await readIdbRecords(db),[]);
+});
+
+test('stale result edit is rejected before a write transaction is opened', () => {
+  const saveResult=extractFunction('saveResult');
+  assert.match(saveResult,/if\\(existingId&&!existingResult\\)throw Error\\("This saved result no longer exists\\./);
+});
