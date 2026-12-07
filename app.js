@@ -85,7 +85,7 @@ async function purchaseView(editId=null){const today=localDate(),all=await getAl
 <div class="cost-line"><span>Purchase total</span><strong id="purchase-total">₹35</strong></div>
 <p class="form-note" id="group-note"></p>
 <div class="row"><h3>Enter ticket numbers</h3><span class="muted">One row per ticket</span></div>
-<div class="ticket-scan-tools"><button class="secondary" id="scan-ticket-photo" type="button">▧ Scan ticket photo (OCR)</button><input id="ticket-photo" type="file" accept="image/*" capture="environment" hidden><span id="ticket-scan-status" class="form-note" aria-live="polite">Scan the ticket photo or enter the visible start/end serial ranges below.</span></div><div class="range-entry"><label for="ticket-ranges">Ticket serial range(s) · one range per line</label><textarea id="ticket-ranges" rows="3" placeholder="70G 66165 - 70L 66165&#10;74A 46876 - 74E 46876"></textarea><button class="secondary" id="generate-ranges" type="button">Generate tickets from ranges</button><small>Only matching prefix and 5-digit number ranges are expanded. Review all generated tickets before saving.</small></div><div id="ticket-rows" class="ticket-rows"></div>
+<div class="ticket-scan-tools"><button class="secondary" id="scan-ticket-photo" type="button">▧ Scan ticket photo (OCR)</button><input id="ticket-photo" type="file" accept="image/*" capture="environment" hidden><span id="ticket-scan-status" class="form-note" aria-live="polite">Scan the ticket photo or enter the visible start/end serial ranges below.</span></div><div class="range-entry"><label for="single-start">Generate from one starting serial</label><input id="single-start" inputmode="text" maxlength="10" placeholder="80A 25500"><button class="secondary" id="generate-start" type="button">Generate from starting serial</button><small>Enter one starting ticket serial. The selected quantity and alphabet group determine the sequence. Review every ticket before saving.</small><hr><label for="ticket-ranges">Or enter ticket serial range(s) · one range per line</label><textarea id="ticket-ranges" rows="3" placeholder="70G 66165 - 70L 66165&#10;74A 46876 - 74E 46876"></textarea><button class="secondary" id="generate-ranges" type="button">Generate tickets from ranges</button><small>Existing range generation is unchanged. Only matching prefix and 5-digit number ranges are expanded.</small></div><div id="ticket-rows" class="ticket-rows"></div>
 <label class="full-label">Remarks (optional)<input id="remarks" maxlength="160" placeholder="Shop, series or other note"></label>
 <p class="form-error" id="form-error" role="alert"></p>
 <button class="primary save-purchase" type="submit">${editing?"Save purchase changes":"Review & save purchase"}</button><button class="secondary result-cancel" id="cancel-purchase-edit" type="button" ${editing?"":"hidden"}>Cancel editing</button>
@@ -96,6 +96,34 @@ function refresh(){const isDear=type.value==="dear";$("draw-time-wrap").hidden=!
 [type,date,time,qty,group].forEach(el=>el.addEventListener("change",refresh));
 $("scan-ticket-photo").addEventListener("click",()=>$("ticket-photo").click());
 $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?.[0];if(file)await scanTicketPhoto(file);e.target.value="";});
+ $("generate-start").addEventListener("click",()=>{
+  const status=$("ticket-scan-status"),raw=$("single-start").value.trim().toUpperCase(),quantity=Number($("quantity").value);
+  const m=raw.match(/^(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})$/);
+  if(!m){status.textContent="Starting serial is invalid. Example: 80A 25500";return}
+  const prefix=Number(m[1]),startLetter=m[2],startMain=Number(m[3]),letters=alphabetsFor(quantity,group.value);
+  if(!letters.includes(startLetter)){status.textContent="Starting alphabet must belong to the selected alphabet group.";return}
+  const startIndex=letters.indexOf(startLetter),ordered=letters.slice(startIndex).concat(letters.slice(0,startIndex)),generated=[];
+  for(let i=0;i<quantity;i++){
+   let ticketPrefix=prefix,main=startMain,alphabet;
+   if(quantity>=30){
+    ticketPrefix=prefix+Math.floor(i/10);
+    alphabet=ALPHABETS[(ALPHABETS.indexOf(startLetter)+(i%10))%ALPHABETS.length];
+   }else{
+    alphabet=ordered[i%ordered.length];
+    main=startMain+Math.floor(i/ordered.length);
+   }
+   if(ticketPrefix>99||main>99999){status.textContent="This sequence exceeds the allowed two-digit prefix or five-digit main number. Nothing was generated.";return}
+   generated.push({prefix:String(ticketPrefix).padStart(2,"0"),alphabet,main:String(main).padStart(5,"0")});
+  }
+  const keys=generated.map(t=>t.prefix+"-"+t.alphabet+"-"+t.main);
+  if(new Set(keys).size!==generated.length){status.textContent="The starting serial would create duplicate tickets. Please check the quantity and starting serial.";return}
+  refresh();
+  const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")];
+  if(rows.length!==generated.length){status.textContent="The ticket rows could not be prepared. Please reselect the quantity and try again.";return}
+  generated.forEach((t,i)=>{rows[i].querySelector("[data-prefix]").value=t.prefix;rows[i].querySelector("[data-alpha]").value=t.alphabet;rows[i].querySelector("[data-main]").value=t.main});
+  status.textContent=generated.length+" ticket(s) generated from starting serial "+raw+". Review every ticket before saving.";
+  $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});notify("Tickets generated. Please review before saving.");
+ });
  $("generate-ranges").addEventListener("click",()=>{
   const status=$("ticket-scan-status"),raw=$("ticket-ranges").value.trim(),quantity=Number($("quantity").value);
   const lines=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean),generated=[];
