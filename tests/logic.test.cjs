@@ -76,7 +76,7 @@ test('backup accepts valid records and rejects malformed or unsafe record IDs', 
 
 
 test('purchase edit and delete paths clean alerts linked to replaced ticket IDs', () => {
-  assert.match(source, /oldTicketIds=new Set\(oldTickets\.map\(r=>r\.id\)\)/);
+  assert.match(source, /oldIds=new Set\\(oldTickets\\.map\\(r=>r\\.id\\)\\)/);
   assert.match(source, /r\.type==="alert"&&oldTicketIds\.has\(r\.ticketId\)/);
   assert.match(source, /ticketIds=new Set\(linkedTickets\.map\(r=>r\.id\)\)/);
   assert.match(source, /r\.type==="alert"&&ticketIds\.has\(r\.ticketId\)/);
@@ -224,20 +224,25 @@ test('putAll rejects an aborted restore and preserves the previous record set', 
 });
 
 
-test('purchase save requires exact ticket rows and saves purchase plus tickets in one transaction', () => {
+test('purchase save requires exact ticket rows and delegates all writes to one transaction helper', () => {
   const savePurchase = extractFunction('savePurchase');
+  const helper = extractFunction('writePurchaseRecords');
   assert.match(savePurchase, /if\(rows\.length!==q\)/);
   assert.match(savePurchase, /database\.transaction\(STORE,"readwrite"\)/);
-  assert.match(savePurchase, /request\.onsuccess=\(\)=>\{const purchaseId=request\.result;tickets\.forEach/);
-  assert.match(savePurchase, /tx\.oncomplete=resolve/);
+  assert.match(savePurchase, /writePurchaseRecords\(store,purchase,tickets,editing\?\.id\|\|null\)/);
+  assert.match(helper, /const request=store\.add\(purchase\)/);
+  assert.match(helper, /request\.onsuccess=\(\)=>\{/);
+  assert.match(helper, /tickets\.forEach/);
 });
 
 test('result edits preserve the result record ID and original creation timestamp', () => {
   const saveResult = extractFunction('saveResult');
-  assert.match(saveResult, /result\.id=Number\(existingId\)/);
-  assert.match(saveResult, /store\.put\(result\)/);
-  assert.match(saveResult, /else store\.add\(result\)/);
+  const helper = extractFunction('writeResultRecord');
+  assert.match(saveResult, /writeResultRecord\(store,result,existingResult\)/);
   assert.match(saveResult, /createdAt:existingResult\?\.createdAt\|\|new Date\(\)\.toISOString\(\)/);
+  assert.match(helper, /result\.id=Number\(existingResult\.id\)/);
+  assert.match(helper, /store\.put\(result\)/);
+  assert.match(helper, /store\.add\(result\)/);
   assert.doesNotMatch(saveResult, /store\.delete\(Number\(existingId\)\)/);
 });
 
@@ -246,11 +251,13 @@ test('winning-alert eligibility uses the result last-updated timestamp', () => {
   assert.match(alertFn, /Date\.parse\(result\.updatedAt\|\|result\.createdAt\|\|""\)/);
 });
 
-test('result deletion removes only the selected result and its draw alerts transactionally', () => {
+test('result deletion delegates exact-draw cleanup to a transaction helper', () => {
   const deleteHandler = source.slice(source.indexOf('host.querySelectorAll("[data-delete-result]")'), source.indexOf('\n}\n\nfunction resultOcrDigits'));
+  const helper = extractFunction('deleteResultRecords');
   assert.match(deleteHandler, /database\.transaction\(STORE,"readwrite"\)/);
-  assert.match(deleteHandler, /x\.id===id\|\|\(x\.type==="alert"&&x\.drawKey===drawKey\)/);
+  assert.match(deleteHandler, /deleteResultRecords\(store,id,drawKey,req\.result\)/);
   assert.match(deleteHandler, /tx\.oncomplete=resolve/);
+  assert.match(helper, /x\.id===Number\(resultId\)\|\|\(x\.type==="alert"&&x\.drawKey===drawKey\)/);
 });
 
 
@@ -297,7 +304,7 @@ async function readIdbRecords(db) {
   });
 }
 const purchaseRecord = (extra={}) => ({type:'purchase',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Rise Monday',quantity:5,amount:35,createdAt:'2026-12-08T01:00:00.000Z',...extra});
-const ticketRecords = (purchaseId,serials) => serials.map((uniqueSerial,index)=>({type:'ticket',purchaseId,lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Rise Monday',ticketIndex:index+1,prefix:'91',alphabet:'A',main:String(index+1).padStart(5,'0'),uniqueSerial}));
+const ticketRecords = (purchaseId,serials) => serials.map((uniqueSerial,index)=>({type:'ticket',lottery:'dear',drawDate:'2026-12-08',drawTime:'1pm',drawName:'Rise Monday',ticketIndex:index+1,prefix:'91',alphabet:'A',main:String(index+1).padStart(5,'0'),uniqueSerial}));
 const alertRecord = (ticketId,drawKey='dear|2026-12-08|1pm') => ({type:'alert',ticketId,drawKey,read:false});
 
 test('real IndexedDB transaction commits purchase and every ticket together', async t => {
