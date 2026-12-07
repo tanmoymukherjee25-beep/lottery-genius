@@ -20,6 +20,14 @@ This is a release-gate checklist for the isolated `release/2.6.0-result-processi
 - [ ] Delete one result; confirm it disappears after reload, saved purchases/tickets remain, and alerts belonging to that exact draw are removed.
 - [ ] Confirm deleting one draw does not delete alerts or results belonging to another draw.
 
+
+### Additional purchase and result lifecycle checks
+
+- [ ] Attempt to save a purchase with the selected quantity set to 5 but fewer than 5 ticket-entry rows present; confirm it is rejected before any purchase or ticket record is written.
+- [ ] Edit an existing draw result without changing its draw identity; confirm exactly one result remains and its IndexedDB record ID and original created-at timestamp are preserved.
+- [ ] Confirm the edited result receives a refreshed updated-at timestamp and winning-alert reconciliation uses that latest verification time.
+- [ ] Edit a result to a different draw identity; confirm alerts for the old draw are removed and only eligible alerts for the new draw can be created.
+
 ## B. Prize matching and financial totals
 
 Use distinct synthetic tickets so each precedence case can be isolated.
