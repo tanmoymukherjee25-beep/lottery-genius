@@ -400,6 +400,7 @@ function resultOcrDigits(text){
   const timeText=labelled(/\b(?:DRAW TIME|TIME)\b/i)+" "+clean,timeMatch=timeText.match(/\b(1|6|8)\s*:?00?\s*(AM|PM)\b|\b(1|6|8)\s*PM\b/i);
   const timeHour=timeMatch?(timeMatch[1]||timeMatch[3]):"";
   const drawTime=timeHour?(timeHour==="1"?"1pm":timeHour==="6"?"6pm":"8pm"):"";
+  const drawNoText=labelled(/\bDRAW\s*(?:NO|NUMBER|#)\b/i),drawNoMatch=drawNoText.match(/DRAW\s*(?:NO|NUMBER|#)\s*[:.#-]?\s*(\d{1,6})/i);
   const consolationText=labelled(/\bCONSOLATION\b/i),consolationMatch=consolationText.match(/\b(\d{5})\b/);
   return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,drawDate,drawTime,drawNumber:drawNoMatch?drawNoMatch[1]:"",consolationNumber:consolationMatch?consolationMatch[1]:"",sectionsFound:starts.filter(n=>n>=0).length};
  }
