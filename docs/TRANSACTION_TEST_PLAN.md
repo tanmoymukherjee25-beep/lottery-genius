@@ -90,3 +90,15 @@ The branch includes focused Node.js regression tests for prize matching and back
 ### Automated IndexedDB transaction coverage
 
 The branch's Node test suite runs the persistence helpers against the in-memory IndexedDB API implementation supplied by fake-indexeddb. It verifies successful commits and forced aborts for purchase creation/edit, result edit, and backup restore, plus targeted delete behavior. These tests do not replace the manual Chrome/Android acceptance steps below.
+
+
+### Chromium browser smoke test (automated)
+
+GitHub Actions runs \`tests/browser.e2e.cjs\` in headless Chromium against the actual local app files using synthetic data. The current smoke flow verifies:
+- [ ] App opens and browser IndexedDB initializes.
+- [ ] Five-ticket purchase can be entered and saved; dashboard totals update.
+- [ ] Complete dummy result can be entered and saved; the matching screen shows the expected 1st-prize ticket.
+- [ ] History renders the purchase.
+- [ ] Deleting the purchase removes its tickets from browser IndexedDB while preserving the result record.
+
+The CI job records this automated run. It does not yet cover purchase/result editing, backup workflows, Google Drive, OCR, mobile camera/gallery or offline acceptance.
