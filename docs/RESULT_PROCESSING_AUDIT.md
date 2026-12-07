@@ -538,3 +538,12 @@ The mocked Chromium OCR integration test was hardened to supply a valid 1200×16
 Latest test commit: **a8c7850bdf2cef422e1ca319548a39acf2a1e066**. GitHub Actions run lookup and combined commit-status lookup returned no run/status for this commit. Consequently, these latest test additions are **not yet CI-verified**. The earlier successful run 47925585545 remains evidence only for the code/tests included in that earlier commit, not for this later integration test.
 
 Android-specific acceptance remains unverified: browser assertions cannot confirm Android camera permissions, device camera launch behavior, gallery picker behavior across OEMs, photo orientation metadata, or on-device OCR performance. The next acceptance step must be performed on an Android device against an isolated development preview; no production deployment has been made.
+
+
+## Mobile viewport camera/gallery acceptance simulation — 8 December 2026
+
+Added a dedicated Playwright Chromium mobile-emulation test using a 390 × 844 CSS-pixel viewport, device scale factor 2, touch enabled, and mobile context. It verifies that the result-entry screen has no horizontal overflow, both camera/gallery actions are visible, the camera action targets `#result-camera`, the gallery action targets `#result-photo`, and selecting a synthetic gallery image updates the selected-file status and source marker correctly.
+
+The first run exposed a separate pre-existing asynchronous assertion defect in the mocked OCR integration test (`inputValue().split` was applied before awaiting `inputValue()`). That test assertion was corrected; no application runtime defect was indicated by that failure. The rerun passed as GitHub Actions **47928797579** (run 110): 46/46 logic and IndexedDB tests, 7/7 Chromium browser tests (including OCR review-only and mobile viewport tests), and JavaScript syntax check.
+
+**Scope boundary:** this is desktop Chromium mobile emulation, not an actual Android handset. It cannot confirm OEM camera intent launch, runtime camera/storage permissions, real gallery picker behavior, Android EXIF orientation, memory pressure, or the Tesseract.js engine's recognition accuracy on-device. No isolated HTTPS preview URL is currently configured; do not use the production Pages URL for this branch. Actual Android acceptance remains pending until a safe preview hosting target is available. Main remains untouched and no production deployment was made.
