@@ -223,3 +223,7 @@ This is a source-level correction only. The GitHub Actions history shows repeate
 ## Draw-time validation hardening
 - Result saving now independently enforces the official draw schedule: Dear/Nagaland accepts only 1 PM or 8 PM, while Sikkim accepts only 6 PM. The UI already guides users to these choices; this adds a save-layer guard so invalid combinations cannot be stored if UI state is stale or manipulated.
 - Added a source-backed regression check for both lottery/time constraints. Automated execution remains pending because recent branch Actions runs have failed before creating jobs (`startup_failure`); no test pass is claimed.
+
+## OCR draw-time interpretation
+- Tightened OCR time parsing to accept only the official PM draw times (1 PM, 6 PM, 8 PM). Previously the parser also accepted AM text and then mapped it to the corresponding PM draw, which could silently misidentify a result image.
+- Added regression coverage for all three supported PM times and AM lookalikes. The test has been added but has not yet been executed successfully in CI.
