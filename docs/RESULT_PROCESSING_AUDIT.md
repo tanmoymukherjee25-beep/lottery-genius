@@ -420,3 +420,25 @@ Regression tests cover both invalid examples and a valid 29 February 2024. GitHu
 - JavaScript syntax check.
 
 The OCR pipeline still requires real-photo accuracy testing; these tests validate extracted text handling only.
+
+
+## OCR completeness and save-safety hardening — 8 December 2026
+
+Added a shared result-completeness assessment used by the live result form, OCR completion status, and the final save guard. It reports each required section against the exact expected counts: 1 first-prize serial, 1 consolation number, 10 second-prize numbers, 10 third-prize numbers, 10 fourth-prize numbers, and 100 fifth-prize numbers. It also flags malformed serial/number tokens, duplicate entries, invalid calendar dates, and draw times inconsistent with the selected lottery.
+
+Manual edits refresh the assessment immediately, including changes to draw date and time. OCR now reports the same assessment and explicitly states that extraction has not saved anything. Saving is rejected until all required values and metadata pass validation. The number parser no longer silently removes duplicates; it rejects them with a correction message.
+
+Regression coverage added:
+- Exact complete result, including leading zeroes.
+- Missing and excess list counts.
+- Malformed tokens and duplicate prize numbers.
+- Malformed first-prize serial and consolation number.
+- Impossible calendar date and mismatched draw schedule.
+- Browser UI confirms an incomplete result is flagged and cannot be saved; duplicate values are visibly flagged and blocked.
+
+GitHub Actions run **47917679709** completed successfully:
+- **41/41** logic and IndexedDB tests passed.
+- **3/3** Chromium browser integration scenarios passed, including the new incomplete-result and duplicate-entry safeguard scenario.
+- JavaScript syntax check passed.
+
+These tests validate the verification and save-safety logic using synthetic data. They do not establish OCR recognition accuracy against real result photographs, poster-layout coverage, or Android camera/gallery behavior. Those acceptance checks still require user-supplied sample images and device testing. No production deployment has been made; main remains untouched.
