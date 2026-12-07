@@ -13,7 +13,7 @@ test.before(async () => {
   server = http.createServer((req,res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
     const requested = path.resolve(root, '.' + pathname);
-    if (!requested.startsWith(root + path.sep) && requested !== path.join(root,'index.html')) {
+    if (pathname !== '/' && !requested.startsWith(root + path.sep)) {
       res.writeHead(403); res.end('Forbidden'); return;
     }
     const file = pathname === '/' ? path.join(root,'index.html') : requested;
