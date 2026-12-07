@@ -69,3 +69,12 @@
 .range-entry textarea::placeholder{color:#829791}
 .range-entry button{justify-self:start}
 .range-entry small{color:var(--muted);font-size:10px;line-height:1.5}
+
+/* Official draw-result photo OCR */
+.result-upload{display:grid;gap:9px;margin:14px 0 18px;padding:13px;border:1px solid #365c50;border-radius:11px;background:#122724}
+.result-upload>label{color:var(--mint);font-size:12px;font-weight:700}
+.result-upload input[type=file]{width:100%;min-width:0;color:var(--muted);font:inherit;font-size:11px}
+.result-upload button{justify-self:start;min-height:42px}
+.result-upload .form-note{margin:0;line-height:1.55}
+.result-upload details{border-top:1px solid var(--line);padding-top:9px;color:var(--mint);font-size:11px}
+.result-upload pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:#0d1a1d;color:var(--muted);font-size:10px;line-height:1.5}
