@@ -472,6 +472,7 @@ async function saveResult(e,existingId){
  try{
   const lottery=$("result-lottery").value,date=$("result-date").value,time=$("result-time").value,prefix=$("first-prefix").value.trim(),alphabet=$("first-alpha").value,main=$("first-main").value.trim();
   const drawTime=time,drawName=$("result-draw-name").value.trim(),drawNumber=$("result-draw-number").value.trim(),consolationNumber=$("consolation-number").value.trim();
+  if((lottery==="dear"&&!["1pm","8pm"].includes(drawTime))||(lottery==="sikkim"&&drawTime!=="6pm"))throw Error("Invalid draw time: Dear Lottery results must be 1 PM or 8 PM, and Sikkim results must be 6 PM.");
   const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4);
   if(!date||!/^\d{2}$/.test(prefix)||!/^\d{5}$/.test(main))throw Error("Enter a valid draw date, 2-digit prefix and 5-digit 1st prize number.");
   if(!/^\d{5}$/.test(consolationNumber))throw Error("Consolation number must contain exactly 5 digits.");
