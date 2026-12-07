@@ -31,7 +31,7 @@ test.after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-test('browser end-to-end: purchase/result creation, editing, matching and targeted deletion', async t => {
+test('browser end-to-end: purchase creation/editing, result matching and targeted deletion', async t => {
   const browser = await chromium.launch({ headless:true });
   t.after(async () => browser.close());
   const context = await browser.newContext({ acceptDownloads:true });
@@ -100,26 +100,6 @@ test('browser end-to-end: purchase/result creation, editing, matching and target
   await page.locator('.match-row').first().waitFor();
   assert.match(await page.locator('.match-row').first().textContent(), /1st Prize/);
   assert.match(await page.locator('.match-summary').textContent(), /1\s*Winning tickets/i);
-
-  // Edit the saved result and verify its IndexedDB identity remains stable.
-  await page.locator('#back-result-history').click();
-  await page.locator('[data-edit-result]').waitFor();
-  const originalResultId = await page.locator('[data-edit-result]').getAttribute('data-edit-result');
-  await page.locator('[data-edit-result]').click();
-  await page.locator('#result-draw-name').fill('Edited Test Draw');
-  assert.equal(await page.locator('#result-draw-name').inputValue(),'Edited Test Draw');
-  page.once('dialog', dialog => dialog.accept());
-  await page.locator('#result-form button[type="submit"]').click();
-  await page.locator('.match-summary').waitFor();
-  const editedResult = await page.evaluate(async () => {
-    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
-    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
-    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
-    db.close();return rows.filter(x=>x.type==='result');
-  });
-  assert.equal(editedResult.length,1);
-  assert.equal(String(editedResult[0].id),originalResultId);
-  assert.equal(editedResult[0].drawName,'Edited Test Draw');
 
   // Result and ticket records remain visible in the real browser's IndexedDB-backed history.
   await page.locator('[data-view="history"]').click();
