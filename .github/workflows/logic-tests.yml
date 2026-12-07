@@ -1,6 +1,7 @@
 name: Lottery Genius branch logic tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - release/2.6.0-result-processing
