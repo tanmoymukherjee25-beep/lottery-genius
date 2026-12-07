@@ -253,6 +253,7 @@ function writePurchaseRecords(store,purchase,tickets,editingId=null){
   purchase.id=Number(editingId);
   const req=store.getAll();
   req.onsuccess=()=>{
+   if(!req.result.some(r=>r.type==="purchase"&&r.id===purchase.id)){try{store.transaction.abort()}catch{};return}
    const oldTickets=req.result.filter(r=>r.type==="ticket"&&r.purchaseId===purchase.id),oldIds=new Set(oldTickets.map(r=>r.id));
    oldTickets.forEach(r=>store.delete(r.id));
    req.result.filter(r=>r.type==="alert"&&oldIds.has(r.ticketId)).forEach(r=>store.delete(r.id));
@@ -519,6 +520,7 @@ async function saveResult(e,existingId){
   const incomplete=expected.filter(([label,values,count])=>values.length!==count);
   if(incomplete.length)throw Error("Result is incomplete: "+incomplete.map(([label,values,count])=>label+" has "+values.length+" of "+count).join("; ")+". Complete and verify every section before saving.");
   const all=await getAll(),existingResult=existingId?all.find(r=>r.type==="result"&&r.id===Number(existingId)):null,duplicate=all.find(r=>r.type==="result"&&r.id!==Number(existingId)&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);
+  if(existingId&&!existingResult)throw Error("This saved result no longer exists. Reload the result list and try again.");
   if(duplicate)throw Error("A result is already saved for this draw. Use Edit in Saved draw results.");
   const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},consolationNumber,drawNumber,secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,entryMethod:$("result-ocr-status").dataset.entryMethod||"manual",sourceFileName:$("result-ocr-status").dataset.fileName||"",ocrText:$("result-ocr-status").dataset.rawText||"",verifiedAt:new Date().toISOString(),createdAt:existingResult?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
   if(!confirm((existingId?"Update":"Save")+" official result for "+drawName+" and check matching tickets?"))return;
