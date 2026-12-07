@@ -111,8 +111,26 @@ $("ticket-photo").addEventListener("change",async e=>{const file=e.target.files?
   if(generated.length!==quantity){status.textContent="These ranges generate "+generated.length+" tickets, but quantity is set to "+quantity+". Change quantity to match; nothing has been saved.";return}
   const keys=generated.map(t=>t.prefix+"-"+t.alphabet+"-"+t.main);
   if(new Set(keys).size!==keys.length){status.textContent="Duplicate ticket numbers found across ranges. Please correct them.";return}
+  // Pick an alphabet group that can represent the generated serials before filling rows.
+  // Quantities other than 5 and 25 are restricted to Group 3 by the existing rules.
+  if(allowedGroup(quantity)){
+   const letters=generated.map(t=>t.alphabet);
+   const allG1=letters.every(a=>GROUPS.g1.includes(a));
+   const allG2=letters.every(a=>GROUPS.g2.includes(a));
+   group.value=allG1?"g1":allG2?"g2":"g3";
+  }else{
+   group.value="g3";
+  }
+  // Rebuild dropdown options after changing the group; otherwise values such as G–L
+  // are not valid options in the default A–E dropdown and silently become blank.
+  refresh();
   const rows=[...$("ticket-rows").querySelectorAll(".ticket-entry")];
-  generated.forEach((t,i)=>{rows[i].querySelector("[data-prefix]").value=t.prefix;rows[i].querySelector("[data-alpha]").value=t.alphabet;rows[i].querySelector("[data-main]").value=t.main});
+  if(rows.length!==generated.length){status.textContent="The ticket rows could not be prepared. Please reselect the quantity and try again.";return}
+  generated.forEach((t,i)=>{
+   rows[i].querySelector("[data-prefix]").value=t.prefix;
+   rows[i].querySelector("[data-alpha]").value=t.alphabet;
+   rows[i].querySelector("[data-main]").value=t.main;
+  });
   status.textContent=generated.length+" ticket(s) generated from "+lines.length+" range(s). Review every ticket before saving.";
   $("ticket-rows").scrollIntoView({behavior:"smooth",block:"center"});notify("Ticket ranges generated. Please review before saving.");
  });
