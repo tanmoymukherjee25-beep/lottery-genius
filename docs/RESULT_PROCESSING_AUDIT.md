@@ -51,3 +51,21 @@ The full number lists must be transcribed and compared against the supplied post
 - Do not copy another lottery website's interface or features.
 - Do not add prediction or guaranteed-winning claims.
 - Do not alter the existing main branch or deployed 2.5.5 baseline during development.
+
+## Development update — segmented OCR and location scope
+
+- Winner-location capture has been removed from the 2.6.0 form and OCR workflow. It is not a release requirement.
+- Result-photo OCR now processes three separate image bands: header, 2nd–4th prize area, and 5th-prize table. This is intended to reduce promotional-ad contamination.
+- Header date parsing accepts both four-digit and two-digit years and normalizes two-digit years to 20xx.
+- Service-worker shell cache advanced to v15 for the updated branch assets.
+- JavaScript syntax checks passed for `app.js` and `sw.js`. No location UI/OCR references remain in `app.js`.
+
+### Real poster image diagnostic (local Tesseract crop test)
+
+The three supplied posters were processed using the same approximate header / prize / fifth-prize crop bands used by the branch implementation. This is a local OCR diagnostic, not yet a full Android browser end-to-end test.
+
+- Dear 1 PM: header OCR found draw number 58 and date 07/12/26, but did not consistently read the complete first-prize serial. The fifth-prize crop yielded 98 distinct four-digit tokens in the raw OCR diagnostic.
+- Dear 8 PM: the fifth-prize crop yielded 100 distinct four-digit tokens. Header OCR did not reliably recover all first-prize/header fields.
+- Sikkim 6 PM: header OCR found draw number 62, date 07/12/26 and the first-prize serial in one pass. The fifth-prize crop yielded 101 distinct four-digit tokens, indicating a likely promotional/footer false positive or OCR duplication.
+
+These raw token counts are diagnostic only; they are not a verified app extraction score. The form's exact-count validation must continue to block saving unless the user verifies and corrects all prize sections. First-prize serial, metadata and all prize numbers still require manual visual verification. Android camera/gallery behaviour, complete browser flow, prize matching, winning alerts and backup/restore regression tests remain outstanding.
