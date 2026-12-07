@@ -89,7 +89,8 @@ test('history uses the shared prize and consolation outcome resolver', () => {
 });
 
 
-const resultOcrDigits = new Function(`${extractFunction("resultOcrDigits")}; return resultOcrDigits;`)();
+const extractOcrNumberList = new Function(`${extractFunction("extractOcrNumberList")}; return extractOcrNumberList;`)();
+const resultOcrDigits = new Function(`${extractFunction("extractOcrNumberList")}\n${extractFunction("resultOcrDigits")}; return resultOcrDigits;`)();
 
 test('result OCR parser preserves leading zeroes and reads draw metadata', () => {
   const ocr = [
@@ -443,4 +444,30 @@ test('stale purchase edit aborts instead of recreating a deleted purchase', asyn
 test('stale result edit is rejected before a write transaction is opened', () => {
   const saveResult=extractFunction('saveResult');
   assert.match(saveResult,/if\(existingId&&!existingResult\)throw Error\("This saved result no longer exists\./);
+});
+
+
+test('fifth-prize OCR crop parses 100 numbers even when its heading is outside the crop', () => {
+  const crop=Array.from({length:100},(_,i)=>String(i).padStart(4,'0')).join('\n');
+  const numbers=extractOcrNumberList(crop,4);
+  assert.equal(numbers.length,100);
+  assert.equal(numbers[0],'0000');
+  assert.equal(numbers[99],'0099');
+});
+
+test('OCR prize parser excludes explicitly labelled prize payout and preserves winning numbers', () => {
+  const parsed=resultOcrDigits([
+    '2ND PRIZE ₹10,000',
+    '00001 00002 00003 00004 00005',
+    '00006 00007 00008 00009 00010',
+    '3RD PRIZE ₹500',
+    '1001 1002 1003 1004 1005 1006 1007 1008 1009 1010'
+  ].join('\n'));
+  assert.equal(parsed.second.length,10);
+  assert.deepEqual(parsed.second,['00001','00002','00003','00004','00005','00006','00007','00008','00009','00010']);
+  assert.equal(parsed.third.length,10);
+});
+
+test('standalone OCR number extraction normalises OCR O to zero and removes duplicates', () => {
+  assert.deepEqual(extractOcrNumberList('O001 0002 0002 0003',4),['0001','0002','0003']);
 });
