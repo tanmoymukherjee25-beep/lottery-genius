@@ -554,3 +554,28 @@ test('fixed-width OCR preserves leading zeroes and repeated values for explicit 
   );
   assert.deepEqual(extractOcrFixedWidthRows('O7721025189045684895',4,5),['0772','1025','1890','4568','4895']);
 });
+
+test('fixed-width parser handles all three supplied poster layouts using OCR transcript fixtures', () => {
+  const fixtures = [
+    {
+      second:'1216923103372115605261554\\n6505275353761169157693843',
+      third:'06261031171420022917\\n29484506662280979024',
+      fourth:'10771699230525354365\\n49116809880994239949'
+    },
+    {
+      second:'1128256117567716366367517\\n6953574993785679305193773',
+      third:'07721025189045684895\\n58736575788687468893',
+      fourth:'01670234027010351918\\n41987073808297719816'
+    },
+    {
+      second:'2102529614514795210857858\\n7231276726777059310997622',
+      third:'16153233392551595548\\n6934735481193669796',
+      fourth:'04010526199924673802\\n67368195822489019213'
+    }
+  ];
+  for (const fixture of fixtures) {
+    assert.equal(extractOcrFixedWidthRows(fixture.second,5,5).length,10);
+    assert.equal(extractOcrFixedWidthRows(fixture.third,4,5).length,10);
+    assert.equal(extractOcrFixedWidthRows(fixture.fourth,4,5).length,10);
+  }
+});
