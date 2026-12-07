@@ -171,3 +171,8 @@ Run **47924651581** passed: 46/46 logic/IndexedDB tests, 4/4 Chromium browser te
 ### Manual poster perspective correction
 
 Run **47925585545** passed: 46/46 logic/IndexedDB tests, 5/5 Chromium browser tests, and JavaScript syntax validation. The new browser test rectifies a synthetic trapezoidal poster and checks output dimensions/content, plus rejection of incomplete and crossed corner selections. The result-photo panel now offers optional manual TL → TR → BR → BL corner selection and projective warp before OCR. The normal OCR path remains available. These synthetic tests do not establish Tesseract recognition accuracy on real poster photos or Android devices; manual device acceptance remains required.
+
+
+### Real poster OCR spot check (non-CI, 8 December 2026)
+
+Three user-supplied upright AVIF posters (Dear 1 PM, Dear 8 PM, Sikkim 6 PM) were checked with local Tesseract 5.5.0, not the app's Tesseract.js runtime. All three first-prize serials were read correctly; OCR identified the expected 10/10/10/100 prize-list sizes. One fifth-prize digit error remained (Dear 8 PM printed 7922 read as 1922). On Sikkim, full-page OCR initially confused three first-column values (1145/1194/1197), while the enlarged fifth-prize crop read them correctly. Treat OCR as draft-only and require visual verification of every digit. This is not Android/device acceptance or end-to-end app validation; no records were saved. Detailed findings are in RESULT_PROCESSING_AUDIT.md.
