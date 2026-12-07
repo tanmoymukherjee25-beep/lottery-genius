@@ -315,7 +315,14 @@ function resultView(editId=null){
   const editing=editId?all.find(r=>r.type==="result"&&r.id===Number(editId)):null,d=editing||{};
   $("view-content").innerHTML=`
   <form id="result-form" class="result-form">
-   <p class="result-intro">Enter official winning numbers for one draw. Check every digit before saving. Matching checks only tickets recorded for the same lottery, date and draw time.</p>
+   <p class="result-intro">Upload the official result photograph to extract numbers with OCR, then verify and correct every field before saving. Manual entry remains available.</p>
+   <section class="result-upload">
+    <label for="result-photo">Official result photograph</label>
+    <input id="result-photo" type="file" accept="image/*" capture="environment">
+    <button class="secondary" id="scan-result-photo" type="button">▧ Scan result photo (OCR)</button>
+    <p id="result-ocr-status" class="form-note" aria-live="polite">No result image scanned. You can also enter all numbers manually below.</p>
+    <details id="result-ocr-raw" hidden><summary>View extracted OCR text</summary><pre id="result-ocr-text"></pre></details>
+   </section>
    <div class="form-grid">
     <label>Lottery type<select id="result-lottery"><option value="dear">Dear Lottery (Nagaland)</option><option value="sikkim">Sikkim Lottery</option></select></label>
     <label>Draw date<input id="result-date" type="date" value="${esc(d.drawDate||localDate())}" required></label>
@@ -341,6 +348,7 @@ function resultView(editId=null){
   $("result-lottery").value=d.lottery||"dear";$("first-alpha").value=d.firstPrize?.alphabet||"A";$("result-time").value=d.drawTime||"1pm";
   const refresh=()=>{$("result-time-wrap").hidden=$("result-lottery").value==="sikkim";$("result-draw-preview").textContent=drawLabel($("result-lottery").value,$("result-time").value,$("result-date").value)};
   ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",refresh));refresh();
+  $("scan-result-photo").addEventListener("click",()=>{const file=$("result-photo").files?.[0];if(file)scanResultPhoto(file);else $("result-ocr-status").textContent="Choose the official result photograph first.";});
   $("result-form").addEventListener("submit",e=>saveResult(e,editing?.id));
   if(editing)$("cancel-result-edit").addEventListener("click",()=>resultView());
   renderResultHistory(all);
@@ -352,6 +360,50 @@ function renderResultHistory(all){
  host.querySelectorAll("[data-edit-result]").forEach(b=>b.addEventListener("click",()=>resultView(b.dataset.editResult)));
  host.querySelectorAll("[data-delete-result]").forEach(b=>b.addEventListener("click",async()=>{const id=Number(b.dataset.deleteResult);if(!confirm("Delete this draw result? Saved tickets will remain, but their match report will no longer be available."))return;try{await new Promise((resolve,reject)=>{const tx=database.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Delete failed"))});renderResultHistory(await getAll());notify("Draw result deleted.")}catch(e){notify(e.message||"Could not delete result.")}}));
 }
+
+function resultOcrDigits(text){
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\\d)/g,"0").replace(/(?<=\\d)O/g,"0");
+ const lines=clean.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const findSection=(n)=>{
+  const re=new RegExp("(?:^|\\\\b)"+n+"\\\\s*(?:ST|ND|RD|TH)?\\\\s*(?:PRIZE|PRIZE AMOUNT)","i");
+  return lines.findIndex(x=>re.test(x));
+ };
+ const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]};
+ const keys=["second","third","fourth","fifth"];
+ for(let i=0;i<4;i++){
+  if(starts[i]<0)continue;
+  const end=starts.slice(i+1).find(n=>n>starts[i]);
+  const section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");
+  const len=i===0?5:4,rx=new RegExp("(?<!\\\\d)\\\\d{"+len+"}(?!\\\\d)","g");
+  values[keys[i]]=[...new Set((section.match(rx)||[]))];
+ }
+ const serial=clean.match(/(?:^|[^A-Z0-9])(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})(?!\\d)/);
+ return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,sectionsFound:starts.filter(n=>n>=0).length};
+}
+async function scanResultPhoto(file){
+ const button=$("scan-result-photo"),status=$("result-ocr-status");if(!file.type.startsWith("image/")){status.textContent="Please choose an image file.";return}
+ button.disabled=true;status.textContent="Preparing official result image…";let worker;
+ try{
+  const T=await loadTicketOcr(),canvas=await prepareOcrImage(file);
+  worker=await T.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent="Reading result photograph… "+Math.round((m.progress||0)*100)+"%"}});
+  await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789₹-./: "});
+  const result=await worker.recognize(canvas),raw=result.data.text||"",parsed=resultOcrDigits(raw);
+  $("result-ocr-text").textContent=raw;$("result-ocr-raw").hidden=false;
+  if(parsed.first){$("first-prefix").value=parsed.first.prefix;$("first-alpha").value=parsed.first.alphabet;$("first-main").value=parsed.first.main}
+  $("second-numbers").value=parsed.second.join(", ");
+  $("third-numbers").value=parsed.third.join(", ");
+  $("fourth-numbers").value=parsed.fourth.join(", ");
+  $("fifth-numbers").value=parsed.fifth.join(", ");
+  const counts=[parsed.second.length,parsed.third.length,parsed.fourth.length,parsed.fifth.length];
+  const extracted=(parsed.first?1:0)+counts.reduce((a,b)=>a+b,0);
+  status.textContent="OCR extracted "+extracted+" value(s): 1st "+(parsed.first?"found":"not found")+", 2nd "+counts[0]+", 3rd "+counts[1]+", 4th "+counts[2]+", 5th "+counts[3]+". Verify every digit against the image; OCR is not guaranteed accurate.";
+  $("result-ocr-status").dataset.fileName=file.name;
+  $("result-ocr-status").dataset.rawText=raw;
+  $("result-ocr-status").dataset.entryMethod="ocr";
+  notify("Result OCR completed. Verify and correct every number before saving.");
+ }catch(err){status.textContent=err.message||"Result photo scan failed. Enter numbers manually.";notify(status.textContent)}
+ finally{if(worker)try{await worker.terminate()}catch{}button.disabled=false}
+}
 async function saveResult(e,existingId){
  e.preventDefault();const error=$("result-error");error.textContent="";
  try{
@@ -360,7 +412,7 @@ async function saveResult(e,existingId){
   const second=parseNumbers($("second-numbers").value,5),third=parseNumbers($("third-numbers").value,4),fourth=parseNumbers($("fourth-numbers").value,4),fifth=parseNumbers($("fifth-numbers").value,4),drawTime=lottery==="sikkim"?"6pm":time,drawName=drawLabel(lottery,drawTime,date);
   const all=await getAll(),duplicate=all.find(r=>r.type==="result"&&r.id!==Number(existingId)&&r.lottery===lottery&&r.drawDate===date&&r.drawTime===drawTime);
   if(duplicate)throw Error("A result is already saved for this draw. Use Edit in Saved draw results.");
-  const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const result={type:"result",lottery,drawDate:date,drawTime,drawName,firstPrize:{prefix,alphabet,main},secondNumbers:second,thirdNumbers:third,fourthNumbers:fourth,fifthNumbers:fifth,entryMethod:$("result-ocr-status").dataset.entryMethod||"manual",sourceFileName:$("result-ocr-status").dataset.fileName||"",ocrText:$("result-ocr-status").dataset.rawText||"",verifiedAt:new Date().toISOString(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   if(!confirm((existingId?"Update":"Save")+" official result for "+drawName+" and check matching tickets?"))return;
   const tx=database.transaction(STORE,"readwrite"),store=tx.objectStore(STORE);if(existingId)store.delete(Number(existingId));store.add(result);
   await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("Could not save draw result."));tx.onabort=()=>reject(tx.error||Error("Save cancelled."))});
