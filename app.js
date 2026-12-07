@@ -432,6 +432,7 @@ function resultView(editId=null){
    $("result-validation").dataset.complete=String(assessment.complete);
   };
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).addEventListener("input",updateResultCounts));
+  ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",updateResultCounts));
   updateResultCounts();
   $("result-form").addEventListener("submit",e=>saveResult(e,editing?.id));
   if(editing)$("cancel-result-edit").addEventListener("click",()=>resultView());
