@@ -301,3 +301,21 @@ GitHub Actions run **47911672194** completed successfully for commit \`b71c9ff7d
 - The workflow successfully installed the pinned \`fake-indexeddb@6.2.4\` dependency before running the suite.
 
 The preceding runs exposed outdated source-structure assertions and a test fixture that accidentally overrode the generated purchase ID on ticket rows. Those were corrected; the successful run above is against the corrected test suite. This CI result validates the isolated persistence helpers and simulated IndexedDB API transactions. It does not establish real Chrome/Android storage behavior or full end-to-end UI acceptance.
+
+
+## Chromium browser smoke-test harness added — 8 December 2026
+
+Added \`tests/browser.e2e.cjs\`, which serves the actual application files locally and drives the UI in headless Chromium through Playwright. The test uses a fresh browser context and synthetic ticket/result values; it does not connect to Google OAuth or use live lottery data.
+
+The current browser flow covers:
+- Application startup and IndexedDB availability.
+- Entry and saving of a five-ticket purchase through the purchase form.
+- Dashboard ticket count and spend totals.
+- Manual entry and saving of a complete dummy draw result (including all 100 fifth-prize values).
+- First-prize matching through the result-check screen.
+- History rendering.
+- Deleting the dummy purchase and verifying the browser IndexedDB no longer contains its purchase or ticket records, while the result record remains.
+
+The branch CI workflow now installs pinned Playwright and Chromium, runs this browser smoke test after the 33-test IndexedDB/logic suite, then checks application syntax.
+
+This is an initial UI smoke test, not full end-to-end acceptance: editing, duplicate handling, backup import/export, Google Drive OAuth/round-trip, OCR, camera/gallery, offline/service-worker behavior, and Android-specific behavior still need separate tests. CI outcome for the new browser workflow must be checked before claiming it passes.
