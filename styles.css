@@ -62,3 +62,10 @@
 .drive-box{margin-top:18px;padding:15px;border:1px solid #477265;border-radius:13px;background:#142e2b}.drive-box h3{margin:0 0 7px;color:var(--mint);font-size:15px}.drive-box p{font-size:11px;color:var(--muted);line-height:1.55}.drive-box .button-row{gap:8px}.drive-box button{min-height:42px}.drive-box #drive-status{margin:12px 0 0;color:var(--mint)}
 
 .ticket-scan-tools{display:grid;gap:8px;margin:12px 0}.ticket-scan-tools button{justify-self:start;min-height:42px}.ticket-scan-tools span{line-height:1.5}.ticket-scan-tools button:disabled{opacity:.55}
+
+.range-entry{display:grid;gap:8px;margin:10px 0 15px;padding:12px;border:1px solid #365c50;border-radius:11px;background:#122724}
+.range-entry label{font-size:11px;color:var(--mint)}
+.range-entry textarea{width:100%;min-height:76px;resize:vertical;padding:11px;border:1px solid #3b5755;border-radius:9px;background:#0d1a1d;color:var(--text);font:inherit;font-size:13px;line-height:1.6}
+.range-entry textarea::placeholder{color:#829791}
+.range-entry button{justify-self:start}
+.range-entry small{color:var(--muted);font-size:10px;line-height:1.5}
