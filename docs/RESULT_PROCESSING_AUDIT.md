@@ -520,3 +520,12 @@ Three original user-supplied AVIF result posters were retrieved from this conver
 ### Remaining acceptance gaps
 
 This run does **not** verify the app's exact browser/Tesseract.js pipeline, camera permission handling, Android gallery picker, Android memory/performance, manual perspective selection on-device, or end-to-end result save. Those require running the development build in an Android browser/device. The three AVIF originals are retained as conversation attachments, not copied into the repository. Main remains untouched and no production deployment was made.
+
+
+## OCR runtime pinning and mocked browser integration — 8 December 2026
+
+Pinned the dynamically loaded OCR library to **Tesseract.js 5.1.1** rather than the floating `@5` major-version CDN URL, reducing the risk that a future upstream release changes browser OCR behavior without an app change.
+
+Added a Chromium integration test that injects a deterministic mock Tesseract worker and exercises the actual `scanResultPhoto()` orchestration, form population, prize-section completeness assessment, and review-only behavior. The fixture returns valid first-prize/header data and complete 2nd–4th prize lists but deliberately returns only 99 fifth-prize numbers. The test expects the UI to show 99/100 and the explicit “Nothing has been saved” status, while preserving the extracted values as an editable draft. This test validates app integration logic with mocked OCR output; it does not validate Tesseract's digit recognition.
+
+The test commit is **815aa5870acfebfe5cf6c6991d944a960b489278**. A workflow run for this commit was not yet returned by the available GitHub Actions run lookup at the time of this update, so this new test is recorded as **CI pending**, not passed. Android camera/gallery acceptance and actual bundled Tesseract.js recognition of the three supplied images remain outstanding. No production deployment was made; main remains untouched.
