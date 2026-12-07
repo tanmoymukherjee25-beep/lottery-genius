@@ -416,6 +416,10 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   });
   await page.goto(origin+'/?testMode=1', {waitUntil:'networkidle'});
   await page.locator('[data-view="results"]').click();
+  assert.equal(await page.locator('#result-camera').getAttribute('accept'),'image/*');
+  assert.equal(await page.locator('#result-camera').getAttribute('capture'),'environment');
+  assert.equal(await page.locator('#result-photo').getAttribute('accept'),'image/*');
+  assert.equal(await page.locator('#result-photo').getAttribute('capture'),null);
   await page.evaluate(async () => {
     const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;
     const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
