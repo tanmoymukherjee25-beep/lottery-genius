@@ -362,10 +362,10 @@ function renderResultHistory(all){
 }
 
 function resultOcrDigits(text){
- const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\\d)/g,"0").replace(/(?<=\\d)O/g,"0");
- const lines=clean.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
+ const lines=clean.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const findSection=(n)=>{
-  const re=new RegExp("(?:^|\\\\b)"+n+"\\\\s*(?:ST|ND|RD|TH)?\\\\s*(?:PRIZE|PRIZE AMOUNT)","i");
+  const re=new RegExp("(?:^|\\b)"+n+"\\s*(?:ST|ND|RD|TH)?\\s*(?:PRIZE|PRIZE AMOUNT)","i");
   return lines.findIndex(x=>re.test(x));
  };
  const starts=[2,3,4,5].map(findSection),values={second:[],third:[],fourth:[],fifth:[]};
@@ -374,10 +374,10 @@ function resultOcrDigits(text){
   if(starts[i]<0)continue;
   const end=starts.slice(i+1).find(n=>n>starts[i]);
   const section=lines.slice(starts[i],end===undefined?lines.length:end).join(" ");
-  const len=i===0?5:4,rx=new RegExp("(?<!\\\\d)\\\\d{"+len+"}(?!\\\\d)","g");
+  const len=i===0?5:4,rx=new RegExp("(?<!\\d)\\d{"+len+"}(?!\\d)","g");
   values[keys[i]]=[...new Set((section.match(rx)||[]))];
  }
- const serial=clean.match(/(?:^|[^A-Z0-9])(\\d{2})\\s*([A-EGHJKL])\\s*(\\d{5})(?!\\d)/);
+ const serial=clean.match(/(?:^|[^A-Z0-9])(\d{2})\s*([A-EGHJKL])\s*(\d{5})(?!\d)/);
  return {first:serial?{prefix:serial[1],alphabet:serial[2],main:serial[3]}:null,...values,sectionsFound:starts.filter(n=>n>=0).length};
 }
 async function scanResultPhoto(file){
