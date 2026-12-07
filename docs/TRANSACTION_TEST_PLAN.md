@@ -151,3 +151,8 @@ GitHub Actions run **47917679709** passed with 41/41 logic/IndexedDB tests, 3/3 
 - [ ] An incomplete or duplicate-containing result is blocked from saving, with no result record written.
 
 The automated browser scenario uses synthetic manual form data to exercise the same validation path. Actual Tesseract recognition accuracy on real result posters, tilted/low-light images, and Android camera/gallery/Files workflows remains a manual device-acceptance item and has not been claimed as passed.
+
+
+### Real-poster OCR row reconstruction checks
+
+Run **47922677709** passed with 44/44 logic/IndexedDB tests, 3/3 Chromium browser tests, and app syntax validation. New synthetic OCR transcript fixtures model the three supplied poster layouts and verify complete fixed-width prize rows (five 5-digit values for 2nd prize, five 4-digit values for 3rd/4th prize per line), leading zeroes, duplicate retention, and rejection of incomplete rows. These tests validate parsing/reconstruction only; original-image Tesseract.js accuracy and Android camera/gallery behavior remain manual acceptance items.
