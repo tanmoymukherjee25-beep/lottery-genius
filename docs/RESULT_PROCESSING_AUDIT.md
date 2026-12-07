@@ -408,3 +408,15 @@ The first CI attempt caught a regular-expression escaping regression in the pars
 - JavaScript syntax check.
 
 This validates parsing behavior against synthetic OCR text. It does not measure recognition accuracy on real ticket/result photographs; controlled image samples and Android camera/gallery testing remain required.
+
+
+## OCR calendar-date validation — 8 December 2026
+
+Hardened result OCR metadata parsing so date-shaped text is not accepted unless it represents a real calendar date. Invalid dates such as 31 February and non-leap-year 29 February now return an empty date for manual correction; valid leap days are retained.
+
+Regression tests cover both invalid examples and a valid 29 February 2024. GitHub Actions run **47916863911** passed:
+- 37/37 logic and IndexedDB tests.
+- 2/2 Chromium browser integration scenarios.
+- JavaScript syntax check.
+
+The OCR pipeline still requires real-photo accuracy testing; these tests validate extracted text handling only.
