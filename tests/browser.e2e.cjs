@@ -416,9 +416,15 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   });
   await page.goto(origin+'/?testMode=1', {waitUntil:'networkidle'});
   await page.locator('[data-view="results"]').click();
-  await page.locator('#result-photo').setInputFiles({
-    name:'synthetic-result.png',mimeType:'image/png',
-    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a3sAAAAASUVORK5CYII=','base64')
+  await page.evaluate(async () => {
+    const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#111';ctx.font='bold 52px Arial';ctx.fillText('DEAR RISE MONDAY',80,120);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const file=new File([blob],'synthetic-result.png',{type:'image/png'});
+    const transfer=new DataTransfer();transfer.items.add(file);
+    const input=document.querySelector('#result-photo');input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
   });
   await page.locator('#scan-result-photo').click();
   await page.waitForFunction(() => document.querySelector('#result-ocr-status')?.textContent.includes('Nothing has been saved.'));
@@ -430,4 +436,11 @@ test('OCR integration: incomplete prize extraction stays a review-only draft', a
   assert.equal(await page.locator('#fifth-numbers').inputValue().split(',').length,99);
   assert.equal(await page.locator('#result-form button[type="submit"]').count(),1);
   assert.equal(await page.evaluate(()=>window.__mockOcr.calls),23);
+  const savedResults=await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const tx=db.transaction('records','readonly'),req=tx.objectStore('records').getAll();
+    const rows=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    db.close();return rows.filter(x=>x.type==='result').length;
+  });
+  assert.equal(savedResults,0,'OCR must never save a draw result without explicit user submission');
 });
