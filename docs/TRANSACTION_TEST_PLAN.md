@@ -107,3 +107,8 @@ The CI job records this automated run. It does not yet cover purchase/result edi
 ### Latest automated browser evidence
 
 GitHub Actions run \`47914549048\` passed on 8 December 2026: 33/33 logic/IndexedDB tests, Chromium browser smoke test, and app syntax check. The browser flow verified purchase create/edit/delete, complete manual result entry and matching, history rendering, and result deletion. It uses synthetic data in a disposable browser context. Result editing through the UI, backup/restore, Google Drive, OCR, Android camera/gallery, and offline/service-worker acceptance remain outstanding.
+
+
+### Local backup UI acceptance evidence
+
+The latest successful Chromium CI run \`47914989168\` exercised local JSON export, verified the backup envelope and record types, deleted a dummy purchase, restored the downloaded backup through the file input, and confirmed that a malformed backup with duplicate IDs is rejected without clearing restored data. This does not cover Google Drive OAuth or network round-trip.
