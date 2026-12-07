@@ -137,3 +137,17 @@ The logic suite covers a standalone fifth-prize crop with no visible heading (10
 ### OCR date validation
 
 OCR date metadata is now checked against actual calendar dates. Impossible dates and invalid leap days are rejected for manual correction; valid leap days are accepted. CI run \`47916863911\`: 37/37 logic/IndexedDB tests and 2/2 Chromium browser scenarios passed.
+
+
+### OCR completeness and save-safety regression evidence
+
+GitHub Actions run **47917679709** passed with 41/41 logic/IndexedDB tests, 3/3 Chromium browser integration scenarios, and the app JavaScript syntax check. Automated checks now verify that:
+- [ ] The first-prize serial and consolation value are each present and correctly formatted.
+- [ ] 2nd, 3rd, 4th and 5th prize sections contain exactly 10, 10, 10 and 100 values respectively.
+- [ ] Missing, extra, malformed and duplicate values are reported rather than silently accepted or collapsed.
+- [ ] Invalid calendar dates and draw times inconsistent with Dear/Sikkim schedules are flagged.
+- [ ] The live completeness panel updates as values and draw metadata are edited.
+- [ ] OCR completion never saves a result automatically; the user must review and explicitly submit.
+- [ ] An incomplete or duplicate-containing result is blocked from saving, with no result record written.
+
+The automated browser scenario uses synthetic manual form data to exercise the same validation path. Actual Tesseract recognition accuracy on real result posters, tilted/low-light images, and Android camera/gallery/Files workflows remains a manual device-acceptance item and has not been claimed as passed.
