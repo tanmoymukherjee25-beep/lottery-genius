@@ -471,3 +471,10 @@ test('OCR prize parser excludes explicitly labelled prize payout and preserves w
 test('standalone OCR number extraction normalises OCR O to zero and removes duplicates', () => {
   assert.deepEqual(extractOcrNumberList('O001 0002 0002 0003',4),['0001','0002','0003']);
 });
+
+
+test('result OCR rejects impossible calendar dates and accepts valid leap days', () => {
+  assert.equal(resultOcrDigits('DATE: 31/02/2026').drawDate,'');
+  assert.equal(resultOcrDigits('DATE: 29/02/2025').drawDate,'');
+  assert.equal(resultOcrDigits('DATE: 29/02/2024').drawDate,'2024-02-29');
+});
