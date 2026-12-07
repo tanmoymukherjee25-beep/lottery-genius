@@ -81,7 +81,7 @@ test('browser smoke: purchase, result matching, edit and delete work with browse
   await page.locator('#result-form button[type="submit"]').click();
   await page.locator('.match-row').first().waitFor();
   assert.match(await page.locator('.match-row').first().textContent(), /1st Prize/);
-  assert.match(await page.locator('.match-summary').textContent(), /1 winning ticket/i);
+  assert.match(await page.locator('.match-summary').textContent(), /1\s*Winning tickets/i);
 
   // Result and ticket records remain visible in the real browser's IndexedDB-backed history.
   await page.locator('[data-view="history"]').click();
