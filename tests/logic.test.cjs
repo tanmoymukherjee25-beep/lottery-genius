@@ -118,6 +118,34 @@ test('section OCR recovers five-number rows when prize labels are merged into th
   ]);
 });
 
+test('Android-style noisy OCR rows from the Sikkim poster retain all prize values', () => {
+  const second = [
+    'VONSFPMCAMOUNTTONWICEWWOVVEEEVUUIFIIOUYANOMANITYVUGWUIVITPNU',
+    '72 1128256117567716366367517',
+    'A 2 6953574993785679305193773'
+  ].join('\\n');
+  const third = [
+    'SYY 07721025189045684895',
+    '58736575788687468893'
+  ].join('\\n');
+  const fourth = [
+    'A 2EO 01670234027010351918',
+    '2950 41987073808297719816'
+  ].join('\\n');
+  assert.deepEqual(extractOcrFixedWidthRows(second,5,5), [
+    '11282','56117','56771','63663','67517',
+    '69535','74993','78567','93051','93773'
+  ]);
+  assert.deepEqual(extractOcrFixedWidthRows(third,4,5), [
+    '0772','1025','1890','4568','4895',
+    '5873','6575','7886','8746','8893'
+  ]);
+  assert.deepEqual(extractOcrFixedWidthRows(fourth,4,5), [
+    '0167','0234','0270','1035','1918',
+    '4198','7073','8082','9771','9816'
+  ]);
+});
+
 test('section OCR accepts individually separated values and preserves duplicate readings', () => {
   const text = '0073\n1340\n2058\n2529\n3472';
   assert.deepEqual(extractOcrFixedWidthRows(text,4,5), ['0073','1340','2058','2529','3472']);
