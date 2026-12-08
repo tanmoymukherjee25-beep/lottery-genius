@@ -419,7 +419,7 @@ function resultView(editId=null){
     <div id="result-count-summary">Expected: 1 first-prize serial, 1 consolation, 10 second-prize, 10 third-prize, 10 fourth-prize and 100 fifth-prize numbers.</div>
    </section>
    <p class="form-error" id="result-error" role="alert"></p>
-   <button class="primary save-purchase" type="submit">${editing?"Update draw result":"Save draw result & check tickets"}</button>
+   <button class="primary save-purchase" type="submit" disabled aria-disabled="true">${editing?"Update draw result":"Save draw result & check tickets"}</button>
    ${editing?'<button class="secondary result-cancel" id="cancel-result-edit" type="button">Cancel editing</button>':""}
   </form><div class="result-history" id="result-history"></div>`;
   $("result-lottery").value=d.lottery||"dear";$("first-alpha").value=d.firstPrize?.alphabet||"A";$("result-time").value=d.drawTime||"1pm";
@@ -449,9 +449,12 @@ function resultView(editId=null){
    const assessment=assessResultCompleteness(resultFields());
    $("result-count-summary").innerHTML=assessment.sections.map(section=>"<div>"+section.label+": <b>"+section.count+" / "+section.expected+"</b>"+(section.issues.length?" · "+esc(section.issues.join("; ")):" · Ready")+"</div>").join("")+(assessment.issues.length?'<p class="form-note">Review required: '+esc(assessment.issues.join(" · "))+'</p>':'<p class="form-note">All required sections are complete. Verify every digit against the official image before saving.</p>');
    $("result-validation").dataset.complete=String(assessment.complete);
+   const saveButton=$("result-form").querySelector('button[type="submit"]');
+   saveButton.disabled=!assessment.complete;
+   saveButton.setAttribute("aria-disabled",String(!assessment.complete));
   };
   ["first-prefix","first-main","consolation-number","second-numbers","third-numbers","fourth-numbers","fifth-numbers"].forEach(id=>$(id).addEventListener("input",updateResultCounts));
-  ["result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",updateResultCounts));
+  ["first-alpha","result-lottery","result-date","result-time"].forEach(id=>$(id).addEventListener("change",updateResultCounts));
   updateResultCounts();
   $("result-form").addEventListener("submit",e=>saveResult(e,editing?.id));
   if(editing)$("cancel-result-edit").addEventListener("click",()=>resultView());
