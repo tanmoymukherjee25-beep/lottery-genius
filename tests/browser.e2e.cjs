@@ -300,6 +300,8 @@ test('browser result verification blocks incomplete data and never auto-saves OC
   await page.goto(origin,{waitUntil:'networkidle'});
   await page.waitForFunction(()=>document.querySelector('.local')?.textContent.includes('On this device'));
   await page.locator('[data-view="results"]').click();
+  const saveButton=page.locator('#result-form button[type="submit"]');
+  assert.equal(await saveButton.isDisabled(),true,'save starts disabled until the result is complete');
   await page.locator('#first-prefix').fill('91');
   await page.locator('#first-alpha').selectOption('A');
   await page.locator('#first-main').fill('04321');
@@ -309,7 +311,8 @@ test('browser result verification blocks incomplete data and never auto-saves OC
   await page.locator('#fourth-numbers').fill(Array.from({length:10},(_,i)=>String(i+11).padStart(4,'0')).join(','));
   await page.locator('#fifth-numbers').fill(Array.from({length:100},(_,i)=>String(i).padStart(4,'0')).join(','));
   await page.waitForFunction(()=>document.querySelector('#result-count-summary')?.textContent.includes('2nd prize: 9 / 10'));
-  await page.locator('#result-form button[type="submit"]').click();
+  assert.equal(await saveButton.isDisabled(),true,'a missing prize number keeps save disabled');
+  await page.locator('#result-form').evaluate(form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   await page.waitForFunction(()=>document.querySelector('#result-error')?.textContent.includes('2nd prize: 9 of 10'));
   const resultCount=await page.evaluate(async()=>{
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('LotteryGenius',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
@@ -318,9 +321,13 @@ test('browser result verification blocks incomplete data and never auto-saves OC
     db.close();return rows.filter(x=>x.type==='result').length;
   });
   assert.equal(resultCount,0,'incomplete result must not be saved');
+  await page.locator('#second-numbers').fill('00001,00002,00003,00004,00005,00006,00007,00008,00009,00010');
+  await page.waitForFunction(()=>document.querySelector('#result-validation')?.dataset.complete==='true');
+  assert.equal(await saveButton.isDisabled(),false,'all valid required entries enable save');
   await page.locator('#second-numbers').fill('00001,00002,00003,00004,00005,00006,00007,00008,00009,00009');
   await page.waitForFunction(()=>document.querySelector('#result-count-summary')?.textContent.includes('duplicate'));
-  await page.locator('#result-form button[type="submit"]').click();
+  assert.equal(await saveButton.isDisabled(),true,'a duplicate immediately disables save again');
+  await page.locator('#result-form').evaluate(form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   await page.waitForFunction(()=>document.querySelector('#result-error')?.textContent.includes('duplicate'));
   assert.deepEqual(pageErrors,[]);
   await context.close();
