@@ -95,7 +95,7 @@ test('section OCR recovers five-number rows when prize labels are merged into th
   const second = [
     '72                1128256117567716366367517',
     'A      9         6953574993785679305193773'
-  ].join('\\n');
+  ].join('\n');
   const third = [
     '3             07721025189045684895',
     'XS         58736575788687468893'
@@ -118,9 +118,10 @@ test('section OCR recovers five-number rows when prize labels are merged into th
   ]);
 });
 
-test('section OCR accepts individually separated values and removes duplicate readings', () => {
-  const text = '0073\\n1340\\n2058\\n2529\\n3472';
+test('section OCR accepts individually separated values and preserves duplicate readings', () => {
+  const text = '0073\n1340\n2058\n2529\n3472';
   assert.deepEqual(extractOcrFixedWidthRows(text,4,5), ['0073','1340','2058','2529','3472']);
+  assert.deepEqual(extractOcrFixedWidthRows('0073 1340 0073',4,5), ['0073','1340','0073']);
 });
 
 const extractOcrNumberList = new Function(`${extractFunction("extractOcrNumberList")}; return extractOcrNumberList;`)();
