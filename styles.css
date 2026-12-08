@@ -86,3 +86,8 @@
 .result-validation>b{display:block;margin-bottom:7px}
 #result-count-summary{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;color:var(--muted)}
 #result-count-summary b{color:var(--mint)}
+
+
+/* Result save stays visibly unavailable until every required field is valid. */
+.result-form .save-purchase:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.45)}
+.result-form .save-purchase:disabled:active{transform:none}
