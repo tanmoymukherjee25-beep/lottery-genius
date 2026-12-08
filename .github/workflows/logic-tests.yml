@@ -1,0 +1,57 @@
+name: Lottery Genius branch logic tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release/2.6.0-result-processing
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - sw.js
+      - manifest.webmanifest
+      - tests/**
+      - .github/workflows/logic-tests.yml
+  pull_request:
+    branches:
+      - release/2.6.0-result-processing
+    paths:
+      - app.js
+      - index.html
+      - styles.css
+      - sw.js
+      - manifest.webmanifest
+      - tests/**
+      - .github/workflows/logic-tests.yml
+
+concurrency:
+  group: lottery-genius-logic-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  logic-tests:
+    timeout-minutes: 20
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated IndexedDB test dependency
+        run: npm install --no-save --no-audit --no-fund fake-indexeddb@6.2.4
+      - name: Run focused business-logic and IndexedDB transaction tests
+        run: node --test tests/logic.test.cjs
+      - name: Install Playwright browser test dependencies
+        run: npm install --no-save --no-audit --no-fund fake-indexeddb@6.2.4 playwright@1.57.0
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install chromium
+      - name: Run browser end-to-end smoke test
+        run: node --test tests/browser.e2e.cjs
+      - name: Check app JavaScript syntax
+        run: node --check app.js

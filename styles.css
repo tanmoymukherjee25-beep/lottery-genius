@@ -78,3 +78,16 @@
 .result-upload .form-note{margin:0;line-height:1.55}
 .result-upload details{border-top:1px solid var(--line);padding-top:9px;color:var(--mint);font-size:11px}
 .result-upload pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:#0d1a1d;color:var(--muted);font-size:10px;line-height:1.5}
+
+/* Version 2.6.0 result capture and verification */
+.result-photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.result-photo-actions button{min-height:42px}
+.result-validation{margin:15px 0;padding:12px;border:1px solid #477265;border-radius:10px;background:#142e2b;color:var(--mint);font-size:11px;line-height:1.6}
+.result-validation>b{display:block;margin-bottom:7px}
+#result-count-summary{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;color:var(--muted)}
+#result-count-summary b{color:var(--mint)}
+
+
+/* Result save stays visibly unavailable until every required field is valid. */
+.result-form .save-purchase:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.45)}
+.result-form .save-purchase:disabled:active{transform:none}
