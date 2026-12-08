@@ -203,3 +203,15 @@ GitHub Actions run **48014786274** passed: 47/47 logic/IndexedDB tests, 7/7 Chro
 - [ ] Direct submit-event attempts still hit the independent save-handler validation; incomplete/duplicate data is not written to IndexedDB.
 
 The automated assertions above passed in CI. Remaining manual acceptance: open the isolated preview on Android, confirm the disabled appearance is visually clear, and verify it becomes enabled only after all required fields are completed. No production deployment has been made.
+
+
+### Sikkim composite-poster prize-row OCR regression — PASS in CI; real-device OCR pending
+
+Regression fixtures now cover OCR output where a prize label is merged into the left edge of a five-number row, including 5-digit 2nd-prize rows and 4-digit 3rd/4th-prize rows. Additional coverage verifies separately tokenised values, leading zeroes, and preservation of duplicate OCR readings for explicit review.
+
+GitHub Actions run **48060220581** passed:
+- 49/49 logic and IndexedDB tests.
+- 7/7 Chromium browser integration tests.
+- App JavaScript syntax check.
+
+A local native Tesseract 5.5.0 diagnostic of the user-supplied Sikkim 6 PM poster returned the expected counts for 2nd–5th prize sections (10, 10, 10 and 100). This diagnostic is not equivalent to the app's Tesseract.js 5.1.1 worker or Android gallery workflow. Re-test the same original image through Photos/Files on the Android preview when available; compare each extracted number visually and do not save until every field is verified. No production deployment has been made.
