@@ -99,11 +99,11 @@ test('section OCR recovers five-number rows when prize labels are merged into th
   const third = [
     '3             07721025189045684895',
     'XS         58736575788687468893'
-  ].join('\\n');
+  ].join('\n');
   const fourth = [
     'G2507   01670234027010351918',
     'X2O0   41987073808297719816'
-  ].join('\\n');
+  ].join('\n');
   assert.deepEqual(extractOcrFixedWidthRows(second,5,5), [
     '11282','56117','56771','63663','67517',
     '69535','74993','78567','93051','93773'
