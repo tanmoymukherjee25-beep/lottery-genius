@@ -123,15 +123,15 @@ test('Android-style noisy OCR rows from the Sikkim poster retain all prize value
     'VONSFPMCAMOUNTTONWICEWWOVVEEEVUUIFIIOUYANOMANITYVUGWUIVITPNU',
     '72 1128256117567716366367517',
     'A 2 6953574993785679305193773'
-  ].join('\\n');
+  ].join('\n');
   const third = [
     'SYY 07721025189045684895',
     '58736575788687468893'
-  ].join('\\n');
+  ].join('\n');
   const fourth = [
     'A 2EO 01670234027010351918',
     '2950 41987073808297719816'
-  ].join('\\n');
+  ].join('\n');
   assert.deepEqual(extractOcrFixedWidthRows(second,5,5), [
     '11282','56117','56771','63663','67517',
     '69535','74993','78567','93051','93773'
