@@ -474,14 +474,22 @@ function extractOcrNumberList(text,digits){
  return [...new Set(clean.match(rx)||[])];
 }
 function extractOcrFixedWidthRows(text,digits,perRow=5){
- const rows=String(text||"").toUpperCase().replace(/[OQ]/g,"0").split(/\r?\n/);
- const values=[];
+ const target=Number(digits)*Number(perRow),rows=String(text||"").toUpperCase().replace(/[OQ]/g,"0").split(/\r?\n/),values=[];
  for(const row of rows){
+  if(/\b(?:PRIZE|WINNER|AMOUNT|SELLER|MRP|CONSOLATION|DRAW)\b/.test(row))continue;
   const compact=row.replace(/[^0-9]/g,"");
-  if(compact.length!==digits*perRow)continue;
-  for(let i=0;i<compact.length;i+=digits)values.push(compact.slice(i,i+digits));
+  // Some OCR layouts merge the small prize label at the left of a row with
+  // the five winning numbers. Keep the rightmost fixed-width number block.
+  if(compact.length>=target&&compact.length<=target+8){
+   const block=compact.slice(-target);
+   for(let i=0;i<block.length;i+=digits)values.push(block.slice(i,i+digits));
+   continue;
+  }
+  // Other OCR layouts keep individual numbers separated by spaces or newlines.
+  const tokens=row.match(new RegExp("(?<!\\\\d)\\\\d{"+Number(digits)+"}(?!\\\\d)","g"))||[];
+  values.push(...tokens);
  }
- return values;
+ return [...new Set(values)];
 }
 function resultOcrDigits(text){
   const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
@@ -713,7 +721,10 @@ async function scanResultPhoto(file){
     const values=extractOcrFixedWidthRows(text,spec.digits,5);
     candidates.push({text,values,psm});
    }
-   candidates.sort((a,b)=>b.values.length-a.values.length);
+   candidates.sort((a,b)=>{
+    const aExact=a.values.length===10?1:0,bExact=b.values.length===10?1:0;
+    return bExact-aExact||Math.abs(a.values.length-10)-Math.abs(b.values.length-10)||a.values.length-b.values.length;
+   });
    prizeTexts[spec.key]=candidates[0];
   }
   texts.header=selected.text+"\n"+targetedHeader.join("\n");
