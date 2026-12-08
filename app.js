@@ -486,7 +486,7 @@ function extractOcrFixedWidthRows(text,digits,perRow=5){
    continue;
   }
   // Other OCR layouts keep individual numbers separated by spaces or newlines.
-  const tokens=row.match(new RegExp("(?<!\\\\d)\\\\d{"+Number(digits)+"}(?!\\\\d)","g"))||[];
+  const tokens=row.match(new RegExp("(?<!\\d)\\d{"+Number(digits)+"}(?!\\d)","g"))||[];
   values.push(...tokens);
  }
  return [...new Set(values)];
