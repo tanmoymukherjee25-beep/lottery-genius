@@ -89,7 +89,7 @@ test('history uses the shared prize and consolation outcome resolver', () => {
 });
 
 
-const extractOcrFixedWidthRows = new Function(`${extractFunction('extractOcrFixedWidthRows')}; return extractOcrFixedWidthRows;`)();
+
 
 test('section OCR recovers five-number rows when prize labels are merged into the left edge', () => {
   const second = [
