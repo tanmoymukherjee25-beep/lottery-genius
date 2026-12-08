@@ -191,3 +191,15 @@ The mocked Chromium test now generates a valid 1200×1600 synthetic PNG, verifie
 ### Mobile viewport camera/gallery simulation — PASS
 
 GitHub Actions run **47928797579** passed: 46/46 logic/IndexedDB tests, 7/7 Chromium browser tests, and app syntax check. New mobile-emulation test uses 390 × 844 viewport, deviceScaleFactor 2, touch enabled; verifies no horizontal overflow, camera/gallery buttons visible, button-to-input routing, and gallery image selection status. The run also confirms mocked OCR incomplete 99/100 draft remains unsaved. This is Playwright Chromium mobile emulation, not real Android hardware acceptance. Camera permission prompts, OEM picker intents, EXIF rotation, real Tesseract.js recognition, and device performance remain unverified. No safe isolated HTTPS preview is configured; production Pages must not be overwritten.
+
+
+### Result-save button gating regression — PASS
+
+GitHub Actions run **48014786274** passed: 47/47 logic/IndexedDB tests, 7/7 Chromium browser tests, and app syntax check. Automated browser assertions confirm:
+- [ ] Save starts disabled when the result form opens.
+- [ ] Missing required numbers keep Save disabled.
+- [ ] Completing all required fields with valid, non-duplicate values enables Save.
+- [ ] Adding a duplicate immediately disables Save again.
+- [ ] Direct submit-event attempts still hit the independent save-handler validation; incomplete/duplicate data is not written to IndexedDB.
+
+The automated assertions above passed in CI. Remaining manual acceptance: open the isolated preview on Android, confirm the disabled appearance is visually clear, and verify it becomes enabled only after all required fields are completed. No production deployment has been made.
