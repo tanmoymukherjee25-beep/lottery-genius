@@ -706,10 +706,15 @@ async function scanResultPhoto(file){
   // Use fixed poster bands and isolate each prize row. The supplied real posters
   // print five winning numbers per line; reconstruct only when a line has exactly
   // 25 digits (2nd prize) or 20 digits (3rd/4th prize).
+  // Sikkim result posters place the three prize bands immediately below
+  // the first-prize/consolation strip. Keep each crop inside its own band:
+  // 2nd: ~27.5–32.6%, 3rd: ~33.2–38.7%, 4th: ~39.1–44.6%.
+  // The previous wider overlapping crops pulled adjacent rows and artwork
+  // into the OCR input, which caused Android Tesseract.js to merge digits.
   const texts={},regionSpecs=[
-   {key:"second",top:.285,bottom:.355,digits:5},
-   {key:"third",top:.35,bottom:.41,digits:4},
-   {key:"fourth",top:.405,bottom:.47,digits:4}
+   {key:"second",top:.274,bottom:.328,digits:5},
+   {key:"third",top:.331,bottom:.389,digits:4},
+   {key:"fourth",top:.390,bottom:.448,digits:4}
   ];
   const prizeTexts={};
   for(const spec of regionSpecs){
