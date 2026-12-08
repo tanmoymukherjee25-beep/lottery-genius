@@ -489,7 +489,7 @@ function extractOcrFixedWidthRows(text,digits,perRow=5){
   const tokens=row.match(new RegExp("(?<!\\d)\\d{"+Number(digits)+"}(?!\\d)","g"))||[];
   values.push(...tokens);
  }
- return [...new Set(values)];
+ return values;
 }
 function resultOcrDigits(text){
   const clean=String(text||"").toUpperCase().replace(/[–—]/g,"-").replace(/[|]/g," ").replace(/O(?=\d)/g,"0").replace(/(?<=\d)O/g,"0");
