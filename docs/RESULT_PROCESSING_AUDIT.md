@@ -554,3 +554,31 @@ The first run exposed a separate pre-existing asynchronous assertion defect in t
 The Draw Results submit button now starts disabled and is enabled only when the live completeness assessment reports every required field valid: first-prize serial, consolation number, exactly 10 values for each of 2nd/3rd/4th prizes, exactly 100 values for 5th prize, valid calendar date, supported draw time and valid first-prize alphabet. Editing any monitored value immediately recalculates the state; introducing a missing or duplicate value disables the button again. The button exposes the same state through `aria-disabled`. The existing `saveResult()` validation remains in place as a second, independent guard against incomplete or invalid submissions.
 
 GitHub Actions run **48014786274** passed: 47/47 logic and IndexedDB tests, 7/7 Chromium browser integration tests, and JavaScript syntax validation. The browser test verifies the button is disabled on initial load and for incomplete data, becomes enabled when the full valid data set is entered, and disables again immediately when a duplicate is introduced. It also dispatches submit events directly to confirm the save-handler validation still rejects incomplete/duplicate data and IndexedDB remains unchanged. This is automated Chromium evidence; Android handset appearance/tap behaviour still requires manual acceptance. No production deployment was made and `main` remains untouched.
+
+
+## Sikkim composite-poster OCR diagnostic and prize-row extraction fix — 8 December 2026
+
+The user supplied a full Sikkim State Lotteries / Dear Legend Monday 6 PM poster image for a real-image diagnostic. The poster includes a first-prize header, 2nd–4th prize rows, an unrelated Nagaland promotional panel/payment document in the middle, and a 100-number 5th-prize grid at the bottom.
+
+The Android OCR form had reported 0/10 for 2nd, 3rd and 4th prize lists and 94/100 for 5th prize. Source review found that the 2nd–4th parser accepted only OCR lines whose digit-only width was exactly five numbers. On this poster, Tesseract sometimes merged the small prize label/left-side artwork into the same OCR line as the five winning numbers, making the compact line longer than the expected 20/25 digits; the parser discarded the whole row.
+
+Changes committed on `release/2.6.0-result-processing`:
+- The section parser now accepts a row whose compact digit width is the expected five-number width plus up to eight leading label digits, and reconstructs the rightmost five fixed-width values.
+- When OCR returns separated number tokens instead of a concatenated row, it now reads those tokens as well.
+- Repeated OCR readings are deliberately preserved rather than silently deduplicated, allowing the existing completeness checker to flag duplicates for user review.
+- Candidate selection prefers an exact 10-number section, then the closest count, rather than blindly preferring the largest output.
+
+Local image diagnostic using system Tesseract 5.5.0 and the same approximate prize-band coordinates produced:
+- 2nd prize: 10/10 numbers.
+- 3rd prize: 10/10 numbers.
+- 4th prize: 10/10 numbers.
+- 5th prize: 100/100 distinct four-digit values in the PSM 11 pass.
+
+For this poster, the local diagnostic recovered these 2nd–4th prize lists:
+- 2nd: 11282, 56117, 56771, 63663, 67517, 69535, 74993, 78567, 93051, 93773.
+- 3rd: 0772, 1025, 1890, 4568, 4895, 5873, 6575, 7886, 8746, 8893.
+- 4th: 0167, 0234, 0270, 1035, 1918, 4198, 7073, 8082, 9771, 9816.
+
+GitHub Actions run **48060220581** passed after the fix: **49/49** logic/IndexedDB tests, **7/7** Chromium browser integration tests, and `node --check app.js`.
+
+**Important limitation:** the image diagnostic above used native system Tesseract 5.5.0, not the exact Tesseract.js 5.1.1 browser worker on the user's Android device. The CI browser tests exercise the OCR workflow with mocked OCR responses; they do not prove recognition accuracy on this actual photo. The original Android Photos/Files selection flow must be re-tested with this same image before claiming the on-device mismatch is resolved. User must visually verify every digit; OCR does not save automatically. No production deployment was made and `main` remains untouched.
